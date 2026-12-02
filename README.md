@@ -137,6 +137,7 @@ If no catalog can be found, the light keeps the scenes of the built-in integrati
 | H6159 | [Shmo-jo](https://github.com/Shmo-jo) |
 | H706C | [rafitigay](https://github.com/rafitigay) |
 | H8066 | [Shmo-jo](https://github.com/Shmo-jo) |
+| H80D1 | [jmartasek](https://github.com/jmartasek) |
 
 Thanks to everyone who took the time to test their lights and report back. Other models with LAN control should work the same way. If your model is not listed, whether it works or not, please fill in a [model feedback](https://github.com/casi-3/ha-govee-local-scenes/issues/new?template=model_feedback.yml): it takes a minute and working models are added here with credit to you.
 
