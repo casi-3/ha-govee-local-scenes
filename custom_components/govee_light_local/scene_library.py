@@ -17,7 +17,7 @@ CATALOG_URL = "https://app2.govee.com/appsku/v1/light-effect-libraries?sku={sku}
 CATALOG_HEADERS = {"AppVersion": "6.5.70", "User-Agent": "GoveeHome/6.5.70"}
 BUNDLED_DIR = Path(__file__).with_name("catalogs")
 CACHE_DIR = "govee_light_local_catalogs"
-CATALOG_VERSION = 2
+CATALOG_VERSION = 3
 LAN_PORT = 4003
 FIRST_CAPACITY = 15
 NEXT_CAPACITY = 17
@@ -90,6 +90,13 @@ def send_lines(ip: str, lines: list[bytes]) -> None:
         sock.sendto(json.dumps(message).encode(), (ip, LAN_PORT))
 
 
+def _scene_param(sku: str, effect: dict[str, Any]) -> str | None:
+    for special in effect.get("specialEffect") or []:
+        if sku in (special.get("supportSku") or []) and special.get("scenceParam"):
+            return special["scenceParam"]
+    return effect.get("scenceParam") or None
+
+
 def parse_library(sku: str, payload: dict[str, Any]) -> dict[str, Any]:
     scenes = []
     for category in payload.get("data", {}).get("categories", []):
@@ -103,7 +110,7 @@ def parse_library(sku: str, payload: dict[str, Any]) -> dict[str, Any]:
                     "category": category.get("categoryName", ""),
                     "name": scene.get("sceneName", str(code)),
                     "code": int(code),
-                    "param": effect.get("scenceParam") or None,
+                    "param": _scene_param(sku, effect),
                     "type": int(effect.get("sceneType") or 0),
                 }
             )

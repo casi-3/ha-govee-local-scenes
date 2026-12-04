@@ -150,6 +150,25 @@ class CatalogTests(unittest.TestCase):
         self.assertIsNone(catalog["scenes"][1]["param"])
         self.assertEqual(catalog["version"], scene_library.CATALOG_VERSION)
 
+    def test_model_specific_parameters_replace_the_generic_ones(self):
+        effect = {
+            "sceneCode": 18551,
+            "sceneType": 5,
+            "scenceParam": "SgoB",
+            "specialEffect": [
+                {"supportSku": ["H1111"], "scenceParam": "SgoC"},
+                {"supportSku": ["H80D1", "H70D1"], "scenceParam": "SgoD"},
+            ],
+        }
+        scene = {"sceneName": "Disco", "lightEffects": [effect]}
+        payload = {"data": {"categories": [{"categoryName": "Life", "scenes": [scene]}]}}
+        for sku, param in (("H80D1", "SgoD"), ("H1111", "SgoC"), ("H0000", "SgoB")):
+            with self.subTest(sku=sku):
+                parsed = scene_library.parse_library(sku, payload)["scenes"][0]
+                self.assertEqual(parsed["param"], param)
+                self.assertEqual(parsed["code"], 18551)
+                self.assertEqual(parsed["type"], 5)
+
     def test_effect_names_are_grouped_and_translated(self):
         catalog = scene_library.parse_library("H0000", self.payload)
         self.assertEqual(
