@@ -1,8 +1,12 @@
 import base64
 import importlib.util
+import io
+import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import ClassVar
 import unittest
+from unittest.mock import Mock, patch
 
 MODULE = (
     Path(__file__).resolve().parents[1]
@@ -189,9 +193,34 @@ class CatalogTests(unittest.TestCase):
             list(scene_library.effect_names(catalog, "en")), ["Natural · Sea", "Natural · Sea (2)"]
         )
 
-    def test_bundled_catalog_is_valid(self):
-        import json
+    def test_h80d1_cache_refreshes_once_and_remains_available_offline(self):
+        with TemporaryDirectory() as directory:
+            hass = Mock()
+            hass.config.path.side_effect = Path(directory).joinpath
+            library = scene_library.SceneLibrary(hass)
+            cache_dir = Path(directory) / ".storage" / scene_library.CACHE_DIR
+            cache_dir.mkdir(parents=True)
+            cache = cache_dir / "H80D1.json"
+            stale = scene_library.parse_library("H80D1", self.payload)
+            stale["scenes"][0]["param"] = "old"
+            cache.write_text(json.dumps(stale), encoding="utf-8")
 
+            with patch.object(scene_library.urllib.request, "urlopen", side_effect=OSError):
+                self.assertEqual(library._load("H80D1"), stale)
+                self.assertEqual(json.loads(cache.read_text(encoding="utf-8")), stale)
+
+            response = io.BytesIO(json.dumps(self.payload).encode())
+            with patch.object(scene_library.urllib.request, "urlopen", return_value=response):
+                refreshed = library._load("H80D1")
+            self.assertEqual(refreshed["scenes"][0]["param"], "AQID")
+            self.assertEqual(json.loads(cache.read_text(encoding="utf-8")), refreshed)
+
+            with patch.object(scene_library.urllib.request, "urlopen") as urlopen:
+                self.assertEqual(library._load("H80D1"), refreshed)
+                self.assertEqual(library._load("H6076")["sku"], "H6076")
+                urlopen.assert_not_called()
+
+    def test_bundled_catalog_is_valid(self):
         bundled = json.loads(
             (MODULE.parent / "catalogs" / "H6076.json").read_text(encoding="utf-8")
         )

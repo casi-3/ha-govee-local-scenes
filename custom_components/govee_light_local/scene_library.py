@@ -18,6 +18,8 @@ CATALOG_HEADERS = {"AppVersion": "6.5.70", "User-Agent": "GoveeHome/6.5.70"}
 BUNDLED_DIR = Path(__file__).with_name("catalogs")
 CACHE_DIR = "govee_light_local_catalogs"
 CATALOG_VERSION = 3
+# Govee corrected Fireworks and Downpour for this model.
+CATALOG_REVISIONS = {"H80D1": 1}
 LAN_PORT = 4003
 FIRST_CAPACITY = 15
 NEXT_CAPACITY = 17
@@ -147,20 +149,26 @@ class SceneLibrary:
         return effect_names(self._cache[sku], self._hass.config.language)
 
     def _load(self, sku: str) -> dict[str, Any] | None:
+        revision = CATALOG_REVISIONS.get(sku, 0)
+        stale_catalog = None
         for path in (BUNDLED_DIR / f"{sku}.json", self._cache_dir / f"{sku}.json"):
             if path.is_file():
                 catalog = json.loads(path.read_text(encoding="utf-8"))
                 if catalog.get("version") == CATALOG_VERSION:
-                    return catalog
+                    if catalog.get("revision", 0) >= revision:
+                        return catalog
+                    stale_catalog = catalog
         try:
             request = urllib.request.Request(CATALOG_URL.format(sku=sku), headers=CATALOG_HEADERS)
             with urllib.request.urlopen(request, timeout=15) as response:
                 catalog = parse_library(sku, json.loads(response.read()))
         except (OSError, ValueError) as err:
             _LOGGER.warning("Scene catalog for %s unavailable: %s", sku, err)
-            return None
+            return stale_catalog
         if not catalog["scenes"]:
-            return None
+            return stale_catalog
+        if revision:
+            catalog["revision"] = revision
         self._cache_dir.mkdir(parents=True, exist_ok=True)
         (self._cache_dir / f"{sku}.json").write_text(
             json.dumps(catalog, ensure_ascii=False), encoding="utf-8"
