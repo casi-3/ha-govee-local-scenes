@@ -9,8 +9,21 @@ MASK_BYTES = 7
 HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
 
-def default_count(sku: str) -> int:
-    return KNOWN_SEGMENTS.get(str(sku).upper(), DEFAULT_SEGMENTS)
+def default_count(sku: str, reported: int = 0) -> int:
+    """Return the segment count to use for a model.
+
+    ``govee-local-api`` knows the real segment count of many models, and
+    reports it in ``GoveeLightCapabilities.segments_count``. Prefer that
+    over our fallback: assuming too many segments makes ``resample``
+    duplicate colours, which shows up as long single-colour bands on
+    lights that expose fewer sections (the H70C4 has 10).
+    """
+    key = str(sku).upper()
+    if key in KNOWN_SEGMENTS:
+        return KNOWN_SEGMENTS[key]
+    if reported > 0:
+        return min(int(reported), MAX_SEGMENTS)
+    return DEFAULT_SEGMENTS
 
 
 def parse_color(value: str | None) -> tuple[int, int, int]:
