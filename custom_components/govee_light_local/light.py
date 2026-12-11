@@ -278,7 +278,6 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
 
     @property
     def reported_segments(self) -> int:
-        """Return the segment count reported by govee-local-api, if known."""
         capabilities = self._device.capabilities
         return int(capabilities.segments_count or 0) if capabilities else 0
 

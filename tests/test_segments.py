@@ -69,8 +69,6 @@ class ResampleTest(unittest.TestCase):
         self.assertEqual(segments.default_count("H6022"), 15)
 
     def test_reported_count_is_used_for_unknown_models(self):
-        # govee-local-api reports the H70C4 as 10 segments; defaulting to
-        # 15 made resample duplicate colours into long bands.
         self.assertEqual(segments.default_count("H70C4", 10), 10)
 
     def test_known_model_count_wins_over_reported_count(self):
