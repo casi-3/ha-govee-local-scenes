@@ -38,8 +38,10 @@ class PatternBookTest(unittest.TestCase):
 
     def test_segment_count_defaults_then_overrides(self):
         self.assertEqual(self.book.segment_count("aa:bb", "H61D5"), 14)
+        self.assertEqual(self.book.segment_count("aa:bb", "H70C4", 10), 10)
         self.book.set_segment_count("aa:bb", 20)
         self.assertEqual(self.book.segment_count("aa:bb", "H61D5"), 20)
+        self.assertEqual(self.book.segment_count("aa:bb", "H70C4", 10), 20)
         with self.assertRaises(ValueError):
             self.book.set_segment_count("aa:bb", 0)
         with self.assertRaises(ValueError):

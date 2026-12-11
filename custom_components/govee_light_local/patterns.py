@@ -72,8 +72,8 @@ class PatternBook:
     def remove(self, name: str | None) -> None:
         self._patterns.pop(" ".join(str(name or "").split()), None)
 
-    def segment_count(self, fingerprint: str, sku: str) -> int:
-        return self._segments.get(fingerprint, default_count(sku))
+    def segment_count(self, fingerprint: str, sku: str, reported: int = 0) -> int:
+        return self._segments.get(fingerprint, default_count(sku, reported))
 
     def set_segment_count(self, fingerprint: str, count: int) -> None:
         if not 1 <= int(count) <= MAX_SEGMENTS:
