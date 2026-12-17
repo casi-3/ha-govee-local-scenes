@@ -77,6 +77,14 @@ def scene_packets(code: int, param: str | None, scene_type: int) -> list[bytes]:
 
 def send_scene(ip: str, scene: dict[str, Any]) -> None:
     lines = scene_packets(scene["code"], scene.get("param"), scene.get("type", 0))
+    _LOGGER.debug(
+        "Sending scene %s (code %s, type %s) to %s: %s",
+        scene.get("name"),
+        scene["code"],
+        scene.get("type", 0),
+        ip,
+        " | ".join(line.hex(" ") for line in lines),
+    )
     message = {
         "msg": {
             "cmd": "ptReal",

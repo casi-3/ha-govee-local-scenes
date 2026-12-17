@@ -207,6 +207,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
                     send_scene, self._device.ip, self._local_effects[effect]
                 )
             else:
+                _LOGGER.debug("Sending built-in scene %s to %s", effect, self._device.ip)
                 await self.coordinator.set_scene(self._device, effect)
         elif ATTR_RGB_COLOR in kwargs:
             self._attr_color_mode = ColorMode.RGB
