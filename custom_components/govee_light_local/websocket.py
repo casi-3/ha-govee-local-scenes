@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DATA_LIGHTS, DATA_STORE, DOMAIN
-from .patterns import pattern_label
+from .patterns import MODE_LEDS, MODE_SEGMENTS, VALID_MODES, pattern_label
 
 COLORS = vol.All(list, vol.Length(min=1, max=56), [vol.Any(None, str)])
 
@@ -42,6 +42,7 @@ def ws_lights(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "sku": light.sku,
                 "segment_count": light.segment_count,
                 "max_segment_count": light.max_segment_count,
+                "supports_led_patterns": light.supports_led_patterns,
                 "available": light.available,
             }
         )
@@ -62,13 +63,24 @@ def ws_scenes(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
         vol.Required("type"): "govee_light_local/preview",
         vol.Required("entity_id"): str,
         vol.Required("colors"): COLORS,
+        vol.Optional("mode", default=MODE_SEGMENTS): vol.In(VALID_MODES),
     }
 )
 @websocket_api.async_response
 async def ws_preview(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
     if light := _light(hass, connection, msg):
+        if msg["mode"] == MODE_LEDS and not light.supports_led_patterns:
+            connection.send_error(
+                msg["id"],
+                "not_supported",
+                f"{light.entity_id} does not support per-LED patterns",
+            )
+            return
         try:
-            await light.async_paint(msg["colors"], final=False)
+            if msg["mode"] == MODE_LEDS:
+                await light.async_paint_leds(msg["colors"], final=False)
+            else:
+                await light.async_paint(msg["colors"], final=False)
         except HomeAssistantError as err:
             connection.send_error(msg["id"], "not_available", str(err))
             return
@@ -81,10 +93,12 @@ async def ws_preview(hass: HomeAssistant, connection, msg: dict[str, Any]) -> No
 @websocket_api.websocket_command({vol.Required("type"): "govee_light_local/patterns"})
 @callback
 def ws_patterns(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    store = hass.data[DOMAIN][DATA_STORE]
     connection.send_result(
         msg["id"],
         {
             "label": pattern_label(hass.config.language),
-            "patterns": hass.data[DOMAIN][DATA_STORE].patterns,
+            "patterns": store.patterns,
+            "modes": store.modes,
         },
     )

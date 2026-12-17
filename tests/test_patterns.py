@@ -49,10 +49,58 @@ class PatternBookTest(unittest.TestCase):
 
     def test_data_round_trip(self):
         self.book.upsert("A", ["#ff0000"])
+        self.book.upsert("Tree", ["#ff0000", "#00ff00", "#0000ff"], mode="leds")
         self.book.set_segment_count("x", 9)
         copy = patterns.PatternBook(self.book.data)
-        self.assertEqual(copy.patterns, {"A": ["#ff0000"]})
+        self.assertEqual(
+            copy.patterns, {"A": ["#ff0000"], "Tree": ["#ff0000", "#00ff00", "#0000ff"]}
+        )
+        self.assertEqual(copy.pattern_mode("A"), "segments")
+        self.assertEqual(copy.pattern_mode("Tree"), "leds")
+        self.assertEqual(copy.modes, {"Tree": "leds"})
         self.assertEqual(copy.segment_count("x", "H6076"), 9)
+
+    def test_mode_cleanup_and_validation(self):
+        self.book.upsert("Tree", ["#ff0000"], mode="leds")
+        self.book.upsert("Tree", ["#00ff00"], mode="segments")
+        self.assertEqual(self.book.modes, {})
+        self.book.upsert("Tree", ["#ff0000"], mode="leds")
+        self.book.remove("Tree")
+        self.assertEqual(self.book.modes, {})
+        with self.assertRaises(ValueError):
+            self.book.upsert("Bad", ["#ff0000"], mode="invalid")
+
+    def test_legacy_storage_omits_modes_when_empty(self):
+        book = patterns.PatternBook({"patterns": {"A": ["#ff0000"]}, "segments": {"x": 8}})
+        self.assertEqual(book.modes, {})
+        self.assertEqual(book.pattern_mode("A"), "segments")
+        self.assertNotIn("modes", book.data)
+
+    def test_corrupt_and_dirty_modes_are_ignored(self):
+        for bad in (None, [], "leds", 42):
+            book = patterns.PatternBook({"patterns": {"A": ["#ff0000"]}, "modes": bad})
+            self.assertEqual(book.modes, {})
+            self.assertNotIn("modes", book.data)
+        book = patterns.PatternBook(
+            {
+                "patterns": {"A": ["#ff0000"], "B": ["#00ff00"]},
+                "modes": {"A": "leds", "B": "other", "Ghost": "leds"},
+            }
+        )
+        self.assertEqual(book.modes, {"A": "leds"})
+
+    def test_led_mode_whitespace_names_and_failed_upsert(self):
+        self.book.upsert("  Tree ", ["#ff0000"], mode="leds")
+        self.assertEqual(self.book.modes, {"Tree": "leds"})
+        with self.assertRaises(ValueError):
+            self.book.upsert("Tree", ["bad"], mode="segments")
+        self.assertEqual(self.book.pattern_mode("Tree"), "leds")
+        self.assertEqual(self.book.patterns["Tree"], ["#ff0000"])
+        self.book.upsert(" Tree  ", ["#00ff00"], mode="segments")
+        self.assertEqual(self.book.modes, {})
+        self.book.upsert("Tree", ["#ff0000"], mode="leds")
+        self.book.remove("  Tree ")
+        self.assertEqual(self.book.modes, {})
 
 
 class PatternNameTest(unittest.TestCase):

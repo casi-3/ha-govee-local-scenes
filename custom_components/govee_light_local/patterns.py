@@ -13,6 +13,9 @@ STORAGE_VERSION = 1
 PATTERN_LABEL = "My patterns"
 PATTERN_LABELS = {"fr": "Mes motifs"}
 SEPARATOR = " · "
+MODE_SEGMENTS = "segments"
+MODE_LEDS = "leds"
+VALID_MODES = (MODE_SEGMENTS, MODE_LEDS)
 
 
 def pattern_label(language: str) -> str:
@@ -55,22 +58,51 @@ class PatternBook:
         data = data or {}
         self._patterns: dict[str, list[str | None]] = dict(data.get("patterns", {}))
         self._segments: dict[str, int] = dict(data.get("segments", {}))
+        modes = data.get("modes")
+        self._modes: dict[str, str] = (
+            {k: v for k, v in modes.items() if k in self._patterns and v == MODE_LEDS}
+            if isinstance(modes, dict)
+            else {}
+        )
 
     @property
     def data(self) -> dict[str, Any]:
-        return {"patterns": dict(self._patterns), "segments": dict(self._segments)}
+        payload: dict[str, Any] = {
+            "patterns": dict(self._patterns),
+            "segments": dict(self._segments),
+        }
+        if self._modes:
+            payload["modes"] = dict(self._modes)
+        return payload
 
     @property
     def patterns(self) -> dict[str, list[str | None]]:
         return dict(self._patterns)
 
-    def upsert(self, name: str | None, colors: list[str | None]) -> str:
+    @property
+    def modes(self) -> dict[str, str]:
+        return dict(self._modes)
+
+    def pattern_mode(self, name: str) -> str:
+        return self._modes.get(name, MODE_SEGMENTS)
+
+    def upsert(
+        self, name: str | None, colors: list[str | None], mode: str = MODE_SEGMENTS
+    ) -> str:
+        if mode not in VALID_MODES:
+            raise ValueError(f"Unknown pattern mode: {mode}")
         key = normalize_name(name)
         self._patterns[key] = normalize_colors(colors)
+        if mode == MODE_LEDS:
+            self._modes[key] = MODE_LEDS
+        else:
+            self._modes.pop(key, None)
         return key
 
     def remove(self, name: str | None) -> None:
-        self._patterns.pop(" ".join(str(name or "").split()), None)
+        key = " ".join(str(name or "").split())
+        self._patterns.pop(key, None)
+        self._modes.pop(key, None)
 
     def segment_count(self, fingerprint: str, sku: str, reported: int = 0) -> int:
         return self._segments.get(fingerprint, default_count(sku, reported))
@@ -101,8 +133,10 @@ class PatternStore(PatternBook):
         for listener in list(self._listeners):
             listener()
 
-    async def async_save_pattern(self, name: str, colors: list[str | None]) -> str:
-        key = self.upsert(name, colors)
+    async def async_save_pattern(
+        self, name: str, colors: list[str | None], mode: str = MODE_SEGMENTS
+    ) -> str:
+        key = self.upsert(name, colors, mode=mode)
         await self._async_commit()
         return key
 
