@@ -106,9 +106,11 @@ If no catalog can be found, the light keeps the scenes of the built-in integrati
 | H6076 | [casi-3](https://github.com/casi-3) |
 | H610A | [Shmo-jo](https://github.com/Shmo-jo) |
 | H61D5 | [casi-3](https://github.com/casi-3) |
+| H61E1 | [DevoliaEsp](https://www.reddit.com/user/DevoliaEsp) |
 | H6159 | [Shmo-jo](https://github.com/Shmo-jo) |
 | H6175 | [dansharpy](https://www.reddit.com/user/dansharpy) |
 | H706C | [rafitigay](https://github.com/rafitigay) |
+| H70C1 | [DevoliaEsp](https://www.reddit.com/user/DevoliaEsp) |
 | H70C4 | [jmartasek](https://github.com/jmartasek), [james-sweeney](https://github.com/james-sweeney) |
 | H8066 | [Shmo-jo](https://github.com/Shmo-jo) |
 | H80D1 | [jmartasek](https://github.com/jmartasek) |
