@@ -8,11 +8,13 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import homeassistant.helpers.config_validation as cv
 
 from .const import DATA_LIGHTS, DATA_STORE, DOMAIN
+from .patterns import MODE_SEGMENTS, VALID_MODES, normalize_colors
 from .segments import MAX_SEGMENTS
 
 ATTR_COLORS = "colors"
 ATTR_NAME = "name"
 ATTR_COUNT = "count"
+ATTR_MODE = "mode"
 COLORS = vol.All(cv.ensure_list, vol.Length(min=1, max=MAX_SEGMENTS), [vol.Any(None, cv.string)])
 
 
@@ -37,9 +39,26 @@ def async_register(hass: HomeAssistant) -> None:
             except OSError as err:
                 raise HomeAssistantError(str(err)) from err
 
+    async def set_led_pattern(call: ServiceCall) -> None:
+        lights = _lights(hass, call)
+        try:
+            colors = normalize_colors(call.data[ATTR_COLORS])
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+        errors: list[str] = []
+        for light in lights:
+            try:
+                await light.async_paint_leds(colors)
+            except (HomeAssistantError, OSError) as err:
+                errors.append(str(err))
+        if errors:
+            raise HomeAssistantError("; ".join(errors))
+
     async def save_pattern(call: ServiceCall) -> None:
         try:
-            await store.async_save_pattern(call.data[ATTR_NAME], call.data[ATTR_COLORS])
+            await store.async_save_pattern(
+                call.data[ATTR_NAME], call.data[ATTR_COLORS], mode=call.data[ATTR_MODE]
+            )
         except ValueError as err:
             raise ServiceValidationError(str(err)) from err
 
@@ -66,9 +85,21 @@ def async_register(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN,
+        "set_led_pattern",
+        set_led_pattern,
+        vol.Schema({**entity, vol.Required(ATTR_COLORS): COLORS}),
+    )
+    hass.services.async_register(
+        DOMAIN,
         "save_segment_pattern",
         save_pattern,
-        vol.Schema({vol.Required(ATTR_NAME): cv.string, vol.Required(ATTR_COLORS): COLORS}),
+        vol.Schema(
+            {
+                vol.Required(ATTR_NAME): cv.string,
+                vol.Required(ATTR_COLORS): COLORS,
+                vol.Optional(ATTR_MODE, default=MODE_SEGMENTS): vol.In(VALID_MODES),
+            }
+        ),
     )
     hass.services.async_register(
         DOMAIN,
