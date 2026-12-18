@@ -18,6 +18,15 @@ def default_count(sku: str, reported: int = 0) -> int:
     return DEFAULT_SEGMENTS
 
 
+def max_count(sku: str, reported: int = 0) -> int:
+    key = str(sku).upper()
+    if key in KNOWN_SEGMENTS:
+        return KNOWN_SEGMENTS[key]
+    if reported > 0:
+        return min(int(reported), MAX_SEGMENTS)
+    return MAX_SEGMENTS
+
+
 def parse_color(value: str | None) -> tuple[int, int, int]:
     if not value:
         return (0, 0, 0)

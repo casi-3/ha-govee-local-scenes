@@ -27,7 +27,7 @@ from .coordinator import GoveeLocalApiCoordinator, GoveeLocalConfigEntry
 from .patterns import PatternStore, pattern_label, pattern_name
 from .preview import animation
 from .scene_library import SceneLibrary, send_lines, send_scene
-from .segments import default_count, resample, segment_packets
+from .segments import default_count, max_count, resample, segment_packets
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -283,12 +283,17 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         return int(capabilities.segments_count or 0) if capabilities else 0
 
     @property
+    def max_segment_count(self) -> int:
+        return max_count(self.sku, self.reported_segments)
+
+    @property
     def segment_count(self) -> int:
         if not self._store:
             return default_count(self.sku, self.reported_segments)
-        return self._store.segment_count(
+        count = self._store.segment_count(
             self._device.fingerprint, self.sku, self.reported_segments
         )
+        return min(count, self.max_segment_count)
 
     @property
     def scene_previews(self) -> list[dict[str, Any]]:

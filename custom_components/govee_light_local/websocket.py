@@ -41,6 +41,7 @@ def ws_lights(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
                 "name": state.name if state else entity_id,
                 "sku": light.sku,
                 "segment_count": light.segment_count,
+                "max_segment_count": light.max_segment_count,
                 "available": light.available,
             }
         )

@@ -47,7 +47,14 @@ def async_register(hass: HomeAssistant) -> None:
         await store.async_delete_pattern(call.data[ATTR_NAME])
 
     async def set_count(call: ServiceCall) -> None:
-        for light in _lights(hass, call):
+        lights = _lights(hass, call)
+        for light in lights:
+            limit = light.max_segment_count
+            if call.data[ATTR_COUNT] > limit:
+                raise ServiceValidationError(
+                    f"{light.entity_id} has {limit} segments, it cannot be split into more"
+                )
+        for light in lights:
             await store.async_set_segment_count(light.fingerprint, call.data[ATTR_COUNT])
 
     entity = {vol.Required(ATTR_ENTITY_ID): cv.entity_ids}

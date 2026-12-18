@@ -323,6 +323,7 @@ class GoveeSegmentEditor extends HTMLElement {
       if (entityId !== this._entityId) return;
       const light = lights.find((l) => l.entity_id === entityId);
       this._count = light ? light.segment_count : 15;
+      this._maxCount = light && light.max_segment_count ? light.max_segment_count : MAX_SEGMENTS;
       this._scenes = scenes;
       this._patterns = patterns;
     } catch (err) {
@@ -677,7 +678,7 @@ class GoveeSegmentEditor extends HTMLElement {
   }
 
   async _setCount(count) {
-    if (count < 1 || count > MAX_SEGMENTS) return;
+    if (count < 1 || count > (this._maxCount || MAX_SEGMENTS)) return;
     this._count = count;
     this._fit();
     this._writeCells();

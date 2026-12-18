@@ -78,6 +78,17 @@ class ResampleTest(unittest.TestCase):
         self.assertEqual(segments.default_count("H70C4", 0), 15)
         self.assertEqual(segments.default_count("H70C4", 200), segments.MAX_SEGMENTS)
 
+    def test_max_count_is_the_known_count(self):
+        self.assertEqual(segments.max_count("H6076"), 7)
+        self.assertEqual(segments.max_count("H61D5", 10), 14)
+
+    def test_max_count_is_the_reported_count(self):
+        self.assertEqual(segments.max_count("H70C5", 10), 10)
+
+    def test_max_count_is_free_for_unknown_models(self):
+        self.assertEqual(segments.max_count("H6022"), segments.MAX_SEGMENTS)
+        self.assertEqual(segments.max_count("H70C4", 200), segments.MAX_SEGMENTS)
+
 
 if __name__ == "__main__":
     unittest.main()
