@@ -6,6 +6,11 @@ const TEXT = {
   en: {
     hint: "Tap or drag to paint",
     segments: (n) => `${n} segments`,
+    leds: (n) => (n === 1 ? "1 LED" : `${n} LEDs`),
+    modeSegments: "Segments",
+    modeLeds: "Per-LED",
+    repeats: "Repeats across all LEDs",
+    ledBadge: "LED",
     paint: "Paint",
     effects: "Effects",
     color: "Color",
@@ -34,12 +39,19 @@ const TEXT = {
     custom: "Other color",
     less: "Fewer segments",
     more: "More segments",
+    lessLeds: "Fewer LEDs",
+    moreLeds: "More LEDs",
     noScenes: "No effect for this light",
     confirmDelete: (name) => `Delete the pattern "${name}" for everyone?`,
   },
   fr: {
     hint: "Touche ou glisse pour peindre",
     segments: (n) => `${n} segments`,
+    leds: (n) => `${n} LED`,
+    modeSegments: "Segments",
+    modeLeds: "Par LED",
+    repeats: "Se répète sur toutes les LED",
+    ledBadge: "LED",
     paint: "Peindre",
     effects: "Effets",
     color: "Couleur",
@@ -68,6 +80,8 @@ const TEXT = {
     custom: "Autre couleur",
     less: "Moins de segments",
     more: "Plus de segments",
+    lessLeds: "Moins de LED",
+    moreLeds: "Plus de LED",
     noScenes: "Aucun effet pour cette lampe",
     confirmDelete: (name) => `Supprimer le motif « ${name} » pour tout le monde ?`,
   },
@@ -204,9 +218,11 @@ const STYLE = `
   .chip .mini { display: inline-flex; gap: 1px; }
   .chip .mini i { width: 4px; height: 12px; border-radius: 1px; display: block; }
   .chip .x { color: var(--gse-muted); padding-left: 2px; }
+  .chip .badge { margin-left: 0; }
   .grad { display: none; margin-top: 12px; }
   .grad.open { display: flex; }
   .grad .swatch { width: 32px; height: 32px; }
+  .mode-bar { display: flex; gap: 8px; margin-top: 14px; }
   .empty { color: var(--gse-muted); font-size: 13px; }
   .search { width: 100%; border: 0; border-radius: 10px; padding: 11px 12px; background: var(--gse-chip); color: var(--gse-text); font: inherit; outline: none; margin-top: 14px; }
   .cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
@@ -225,7 +241,11 @@ class GoveeSegmentEditor extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._entityId = null;
-    this._count = 15;
+    this._mode = "segments";
+    this._supportsLeds = false;
+    this._segCount = 15;
+    this._ledCount = 6;
+    this._ledPending = false;
     this._cells = [];
     this._brush = PALETTE[0];
     this._gradA = PALETTE[0];
@@ -234,7 +254,7 @@ class GoveeSegmentEditor extends HTMLElement {
     this._scenes = [];
     this._category = null;
     this._current = null;
-    this._patterns = { label: "", patterns: {} };
+    this._patterns = { label: "", patterns: {}, modes: {} };
     this._tab = "paint";
     this._painting = false;
     this._timer = null;
@@ -288,13 +308,19 @@ class GoveeSegmentEditor extends HTMLElement {
     return this.shadowRoot.getElementById(id);
   }
 
-  _storageKey() {
-    return `govee-segment-editor:${this._entityId}`;
+  get _count() {
+    return this._mode === "leds" ? this._ledCount : this._segCount;
   }
 
-  _readCells() {
+  _storageKey(mode = this._mode) {
+    return mode === "leds"
+      ? `govee-segment-editor:${this._entityId}:leds`
+      : `govee-segment-editor:${this._entityId}`;
+  }
+
+  _readCells(mode = this._mode) {
     try {
-      return JSON.parse(localStorage.getItem(this._storageKey())) || [];
+      return JSON.parse(localStorage.getItem(this._storageKey(mode))) || [];
     } catch {
       return [];
     }
@@ -311,6 +337,8 @@ class GoveeSegmentEditor extends HTMLElement {
     if (!this._built) this._build();
     const entityId = this._entityId;
     this._stopPreview();
+    this._supportsLeds = false;
+    this._mode = "segments";
     this._cells = this._readCells();
     this._scenes = [];
     this._renderAll();
@@ -322,8 +350,9 @@ class GoveeSegmentEditor extends HTMLElement {
       ]);
       if (entityId !== this._entityId) return;
       const light = lights.find((l) => l.entity_id === entityId);
-      this._count = light ? light.segment_count : 15;
+      this._segCount = light ? light.segment_count : 15;
       this._maxCount = light && light.max_segment_count ? light.max_segment_count : MAX_SEGMENTS;
+      this._supportsLeds = Boolean(light && light.supports_led_patterns);
       this._scenes = scenes;
       this._patterns = patterns;
     } catch (err) {
@@ -357,6 +386,10 @@ class GoveeSegmentEditor extends HTMLElement {
         <button id="tabEffects"></button>
       </div>
       <div id="paintPane">
+        <div class="mode-bar hidden" id="modeBar">
+          <button class="chip on" id="modeSegments"></button>
+          <button class="chip" id="modeLeds"></button>
+        </div>
         <div class="label" id="lblColor"></div>
         <div class="palette" id="palette"></div>
         <div class="label" id="lblTools"></div>
@@ -400,6 +433,8 @@ class GoveeSegmentEditor extends HTMLElement {
     strip.addEventListener("pointercancel", end);
     this._$("less").onclick = () => this._setCount(this._count - 1);
     this._$("more").onclick = () => this._setCount(this._count + 1);
+    this._$("modeSegments").onclick = () => this._setMode("segments");
+    this._$("modeLeds").onclick = () => this._setMode("leds");
     this._$("fill").onclick = () => this._replace(this._cells.map(() => this._brush));
     this._$("clear").onclick = () => this._replace(this._cells.map(() => null));
     this._$("gradient").onclick = () => {
@@ -426,10 +461,9 @@ class GoveeSegmentEditor extends HTMLElement {
     if (!this._built) return;
     const t = this._t;
     this._$("hint").textContent = t.hint;
-    this._$("less").title = t.less;
-    this._$("more").title = t.more;
-    this._$("start").textContent = t.start;
-    this._$("end").textContent = t.end;
+    this._$("less").title = this._mode === "leds" ? t.lessLeds : t.less;
+    this._$("more").title = this._mode === "leds" ? t.moreLeds : t.more;
+    this._renderEnds();
     this._$("tabPaint").textContent = t.paint;
     this._$("tabEffects").textContent = t.effects;
     this._$("lblColor").textContent = t.color;
@@ -444,7 +478,12 @@ class GoveeSegmentEditor extends HTMLElement {
     this._$("save").textContent = t.save;
     this._$("search").placeholder = t.search;
     this._$("lblCats").textContent = t.categories;
-    this._$("count").textContent = t.segments(this._count);
+    this._$("modeBar").classList.toggle("hidden", !this._supportsLeds);
+    this._$("modeSegments").textContent = t.modeSegments;
+    this._$("modeLeds").textContent = t.modeLeds;
+    this._$("modeSegments").classList.toggle("on", this._mode === "segments");
+    this._$("modeLeds").classList.toggle("on", this._mode === "leds");
+    this._$("count").textContent = this._mode === "leds" ? t.leds(this._count) : t.segments(this._count);
     this._renderStrip();
     this._renderPalette();
     this._renderGrad();
@@ -453,12 +492,20 @@ class GoveeSegmentEditor extends HTMLElement {
     this._renderScenes();
   }
 
+  _renderEnds() {
+    const t = this._t;
+    const ledPaint = this._mode === "leds" && this._tab === "paint" && !this._current;
+    this._$("start").textContent = ledPaint ? t.repeats : t.start;
+    this._$("end").textContent = ledPaint ? "" : t.end;
+  }
+
   _showTab(tab) {
     this._tab = tab;
     this._$("tabPaint").classList.toggle("on", tab === "paint");
     this._$("tabEffects").classList.toggle("on", tab === "effects");
     this._$("paintPane").classList.toggle("hidden", tab !== "paint");
     this._$("effectPane").classList.toggle("hidden", tab !== "effects");
+    this._renderEnds();
   }
 
   _renderStrip() {
@@ -531,10 +578,12 @@ class GoveeSegmentEditor extends HTMLElement {
     }
     names.forEach((name) => {
       const colors = this._patterns.patterns[name];
+      const isLed = (this._patterns.modes && this._patterns.modes[name]) === "leds";
       const chip = document.createElement("button");
       chip.className = "chip";
       const mini = colors.slice(0, 20).map((c) => `<i style="background:${c || "var(--gse-off)"}"></i>`).join("");
-      chip.innerHTML = `<span class="mini">${mini}</span>${escapeHtml(name)}<span class="x" title="${escapeHtml(t.remove)}">×</span>`;
+      const badge = isLed ? `<span class="badge">${escapeHtml(t.ledBadge)}</span>` : "";
+      chip.innerHTML = `<span class="mini">${mini}</span>${escapeHtml(name)}${badge}<span class="x" title="${escapeHtml(t.remove)}">×</span>`;
       chip.onclick = (event) => {
         if (event.target.classList.contains("x")) {
           this._deletePattern(name);
@@ -624,12 +673,16 @@ class GoveeSegmentEditor extends HTMLElement {
   }
 
   _stopPreview() {
+    clearTimeout(this._timer);
+    this._timer = null;
+    this._ledPending = false;
     if (this._frame) cancelAnimationFrame(this._frame);
     this._frame = null;
     this._current = null;
     if (!this._built) return;
     this._$("now").innerHTML = "";
     this.shadowRoot.querySelectorAll(".scene.on").forEach((el) => el.classList.remove("on"));
+    this._renderEnds();
   }
 
   async _playScene(scene, el) {
@@ -662,11 +715,15 @@ class GoveeSegmentEditor extends HTMLElement {
   }
 
   _preview() {
-    this._call(() => this._hass.callWS({ type: "govee_light_local/preview", entity_id: this._entityId, colors: this._cells }), true);
+    this._call(
+      () => this._hass.callWS({ type: "govee_light_local/preview", entity_id: this._entityId, colors: this._cells, mode: this._mode }),
+      true
+    );
   }
 
   _commit() {
-    return this._call(() => this._hass.callService("govee_light_local", "set_segments", { entity_id: this._entityId, colors: this._cells }));
+    const service = this._mode === "leds" ? "set_led_pattern" : "set_segments";
+    return this._call(() => this._hass.callService("govee_light_local", service, { entity_id: this._entityId, colors: this._cells }));
   }
 
   _replace(cells) {
@@ -677,9 +734,44 @@ class GoveeSegmentEditor extends HTMLElement {
     this._commit();
   }
 
+  _setMode(mode) {
+    if (mode === this._mode || (mode === "leds" && !this._supportsLeds)) return;
+    this._stopPreview();
+    this._writeCells();
+    this._mode = mode;
+    this._cells = this._readCells(mode);
+    if (mode === "leds") {
+      this._ledCount = this._cells.length ? Math.max(1, Math.min(MAX_SEGMENTS, this._cells.length)) : 6;
+    }
+    this._fit();
+    this._renderAll();
+  }
+
   async _setCount(count) {
-    if (count < 1 || count > (this._maxCount || MAX_SEGMENTS)) return;
-    this._count = count;
+    const limit = this._mode === "leds" ? MAX_SEGMENTS : this._maxCount || MAX_SEGMENTS;
+    if (count < 1 || count > limit) return;
+    if (this._mode === "leds") {
+      const pending = this._ledPending;
+      clearTimeout(this._timer);
+      this._timer = null;
+      this._ledPending = false;
+      const hadColor = this._cells.some(Boolean);
+      this._ledCount = count;
+      this._fit();
+      this._writeCells();
+      if (pending || hadColor || this._cells.some(Boolean)) {
+        this._stopPreview();
+        this._ledPending = true;
+        this._timer = setTimeout(() => {
+          this._timer = null;
+          this._ledPending = false;
+          this._commit();
+        }, 120);
+      }
+      this._renderAll();
+      return;
+    }
+    this._segCount = count;
     this._fit();
     this._writeCells();
     this._renderAll();
@@ -696,7 +788,7 @@ class GoveeSegmentEditor extends HTMLElement {
   async _savePattern() {
     const name = (prompt(this._t.name) || "").trim();
     if (!name) return;
-    await this._call(() => this._hass.callService("govee_light_local", "save_segment_pattern", { name, colors: this._cells }), true);
+    await this._call(() => this._hass.callService("govee_light_local", "save_segment_pattern", { name, colors: this._cells, mode: this._mode }), true);
     this._refreshPatterns();
   }
 
@@ -708,9 +800,21 @@ class GoveeSegmentEditor extends HTMLElement {
 
   async _applyPattern(name) {
     this._stopPreview();
-    this._cells = resample(this._patterns.patterns[name] || [], this._count);
-    this._writeCells();
-    this._renderStrip();
+    const colors = this._patterns.patterns[name] || [];
+    const isLed = (this._patterns.modes && this._patterns.modes[name]) === "leds";
+    if (isLed && this._supportsLeds) {
+      this._mode = "leds";
+      this._ledCount = Math.max(1, Math.min(MAX_SEGMENTS, colors.length || 1));
+      this._cells = [...colors];
+      this._fit();
+      this._writeCells();
+      this._renderAll();
+    } else {
+      this._mode = "segments";
+      this._cells = resample(colors, this._segCount);
+      this._writeCells();
+      this._renderAll();
+    }
     if (!this._reachable()) return;
     await this._call(() => this._hass.callService("light", "turn_on", { entity_id: this._entityId, effect: `${this._patterns.label} · ${name}` }));
   }

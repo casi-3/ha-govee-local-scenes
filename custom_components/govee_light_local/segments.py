@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import base64
+from collections.abc import Iterable
 import re
+from typing import Any
 
 MAX_SEGMENTS = 56
 DEFAULT_SEGMENTS = 15
 KNOWN_SEGMENTS = {"H6076": 7, "H61D5": 14}
 MASK_BYTES = 7
 HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
+RGBIC_SCENE_TYPE = 2
+RGBIC_STATIC_HEADER = bytes([0, 0, 0, 1, 2, 1, 0xFF, 0xFF, 0, 0, 0, 0, 1, 0, 0])
+RGBIC_TRAILER = bytes(7)
 
 
 def default_count(sku: str, reported: int = 0) -> int:
@@ -64,3 +70,30 @@ def resample(colors: list[str | None], count: int) -> list[str | None]:
         return [None] * count
     size = len(colors)
     return [colors[min(size - 1, int((index + 0.5) * size / count))] for index in range(count)]
+
+
+def rgbic_code(scenes: Iterable[dict[str, Any]]) -> int | None:
+    for scene in scenes:
+        if (
+            int(scene.get("type") or 0) == RGBIC_SCENE_TYPE
+            and scene.get("param")
+            and scene.get("code")
+        ):
+            return int(scene["code"])
+    return None
+
+
+def led_scene(
+    code: int, colors: list[str | None], name: str | None = None
+) -> dict[str, Any]:
+    if not 1 <= len(colors) <= MAX_SEGMENTS:
+        raise ValueError(f"Between 1 and {MAX_SEGMENTS} colors are supported")
+    triples = b"".join(bytes(parse_color(color)) for color in colors)
+    record = RGBIC_STATIC_HEADER + bytes([len(colors)]) + triples + RGBIC_TRAILER
+    payload = bytes([1, len(record)]) + record
+    return {
+        "code": int(code),
+        "param": base64.b64encode(payload).decode(),
+        "type": RGBIC_SCENE_TYPE,
+        "name": name or "LED pattern",
+    }

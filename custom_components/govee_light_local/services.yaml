@@ -12,6 +12,20 @@ set_segments:
       example: '["#ff0000", "#ff7f00", null, "#0000ff"]'
       selector:
         object:
+set_led_pattern:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: govee_light_local
+          domain: light
+          multiple: true
+    colors:
+      required: true
+      example: '["#ff0000", "#00ff00", "#0000ff"]'
+      selector:
+        object:
 save_segment_pattern:
   fields:
     name:
@@ -24,6 +38,14 @@ save_segment_pattern:
       example: '["#ff3c00", "#ff8a00", "#ffd60a"]'
       selector:
         object:
+    mode:
+      required: false
+      default: segments
+      selector:
+        select:
+          options:
+            - segments
+            - leds
 delete_segment_pattern:
   fields:
     name:

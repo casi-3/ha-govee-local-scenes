@@ -1,13 +1,31 @@
+import base64
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
+CATALOG = (
+    Path(__file__).resolve().parents[1]
+    / "custom_components"
+    / "govee_light_local"
+    / "catalogs"
+    / "H6076.json"
+)
 MODULE = (
     Path(__file__).resolve().parents[1] / "custom_components" / "govee_light_local" / "segments.py"
+)
+SCENE_LIBRARY = (
+    Path(__file__).resolve().parents[1]
+    / "custom_components"
+    / "govee_light_local"
+    / "scene_library.py"
 )
 spec = importlib.util.spec_from_file_location("segments", MODULE)
 segments = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(segments)
+scene_spec = importlib.util.spec_from_file_location("scene_library", SCENE_LIBRARY)
+scene_library = importlib.util.module_from_spec(scene_spec)
+scene_spec.loader.exec_module(scene_library)
 
 
 def xor(data):
@@ -88,6 +106,73 @@ class ResampleTest(unittest.TestCase):
     def test_max_count_is_free_for_unknown_models(self):
         self.assertEqual(segments.max_count("H6022"), segments.MAX_SEGMENTS)
         self.assertEqual(segments.max_count("H70C4", 200), segments.MAX_SEGMENTS)
+
+
+class LedSceneTest(unittest.TestCase):
+    def test_rgbic_code_selects_first_type_two_scene_from_catalog(self):
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        self.assertEqual(segments.rgbic_code(catalog["scenes"]), 2143)
+        self.assertIsNone(
+            segments.rgbic_code(
+                [
+                    {"code": 1, "type": 0, "param": None},
+                    {"code": 2, "type": 5, "param": "AAAA"},
+                    {"code": 3, "type": 2, "param": None},
+                ]
+            )
+        )
+
+    def test_led_scene_encodes_minimal_static_rgbic_payload(self):
+        scene = segments.led_scene(12322, ["#00ffff", "#ffff00", "#ff00ff"], name="CMY")
+        self.assertEqual(scene["code"], 12322)
+        self.assertEqual(scene["type"], 2)
+        self.assertEqual(scene["name"], "CMY")
+        self.assertEqual(scene["param"], "ASAAAAABAgH//wAAAAABAAADAP////8A/wD/AAAAAAAAAA==")
+        raw = base64.b64decode(scene["param"])
+        self.assertEqual(raw[0], 1)
+        self.assertEqual(raw[1], 32)
+        self.assertEqual(raw[-7:], bytes(7))
+
+    def test_led_scene_off_and_limits(self):
+        raw = base64.b64decode(segments.led_scene(2143, [None])["param"])
+        self.assertEqual(raw[18:21], bytes(3))
+        self.assertEqual(
+            len(base64.b64decode(segments.led_scene(2143, ["#ff0000"] * 56)["param"])), 193
+        )
+        with self.assertRaises(ValueError):
+            segments.led_scene(2143, [])
+        with self.assertRaises(ValueError):
+            segments.led_scene(2143, ["#ff0000"] * 57)
+
+    def test_rgbic_code_skips_other_types_zero_code_and_empty_input(self):
+        self.assertIsNone(segments.rgbic_code([]))
+        self.assertIsNone(
+            segments.rgbic_code(
+                [
+                    {"code": 10, "type": 1, "param": "AAAA"},
+                    {"code": 20, "type": 3, "param": "AAAA"},
+                    {"code": 30, "type": 6, "param": "AAAA"},
+                    {"code": 0, "type": 2, "param": "AAAA"},
+                ]
+            )
+        )
+
+    def test_led_scene_default_name_and_bad_color(self):
+        scene = segments.led_scene(2143, ["#ff0000"])
+        self.assertEqual(scene["name"], "LED pattern")
+        with self.assertRaises(ValueError):
+            segments.led_scene(2143, ["rouge"])
+
+    def test_led_scene_produces_valid_scene_packets(self):
+        for colors in (["#00ffff", "#ffff00", "#ff00ff"], ["#ff0000"] * 56):
+            scene = segments.led_scene(12322, colors)
+            lines = scene_library.scene_packets(scene["code"], scene["param"], scene["type"])
+            self.assertGreaterEqual(len(lines), 2)
+            for line in lines:
+                self.assertEqual(len(line), 20)
+                self.assertEqual(line[19], xor(line[:19]))
+            self.assertEqual(lines[0][:5], bytes([0xA3, 0x00, 0x01, len(lines) - 1, 0x02]))
+            self.assertEqual(lines[-1][:5], bytes([0x33, 0x05, 0x04, 12322 & 0xFF, 12322 >> 8]))
 
 
 if __name__ == "__main__":
