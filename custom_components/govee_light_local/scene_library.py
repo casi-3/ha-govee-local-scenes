@@ -22,9 +22,12 @@ LAN_PORT = 4003
 FIRST_CAPACITY = 15
 NEXT_CAPACITY = 17
 GRAFFITI_SCENE = 3
+PANEL_SCENE = 4
 DIY_SCENE = 5
 SCENE_HEADERS = {1: 0x01, 2: 0x02, 3: 0x07, 4: 0x04, 5: 0x58, 6: 0x0A}
 DIY_HEADERS = {0x00: [0x04], 0x41: [0x58, 0x5A]}
+PANEL_MARKER = 0x22
+PANEL_HEADER = [0x58]
 
 CATEGORY_LABELS = {
     "fr": {
@@ -63,6 +66,7 @@ def scene_packets(code: int, param: str | None, scene_type: int) -> list[bytes]:
     lines: list[bytes] = []
     payload = base64.b64decode(param) if param else b""
     header = SCENE_HEADERS.get(scene_type)
+    activation = [0x33, 0x05, 0x04, code & 0xFF, (code >> 8) & 0xFF]
     if payload and header is not None:
         if scene_type == GRAFFITI_SCENE and len(payload) > 2:
             payload = payload[2:]
@@ -70,8 +74,12 @@ def scene_packets(code: int, param: str | None, scene_type: int) -> list[bytes]:
         if scene_type == DIY_SCENE:
             prefix = DIY_HEADERS.get(payload[0], prefix)
             payload = payload[1:]
+        elif scene_type == PANEL_SCENE and payload[0] == PANEL_MARKER and len(payload) > 1:
+            prefix = PANEL_HEADER
+            payload = payload[1:]
+            activation += [0x00, payload[0]]
         lines = _multi_frames(prefix, payload)
-    lines.append(_finish([0x33, 0x05, 0x04, code & 0xFF, (code >> 8) & 0xFF]))
+    lines.append(_finish(activation))
     return lines
 
 
