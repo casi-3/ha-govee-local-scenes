@@ -54,6 +54,24 @@ def as_hex(lines):
 
 
 class ScenePacketTests(unittest.TestCase):
+    def test_hexa_ultra_scene_matches_the_app_frames(self):
+        param = base64.b64encode(
+            bytes.fromhex(
+                "22580101014d2100ff0f00000e000000000015000100"
+                "00000164035cff00ff3affc2007d0a00030064"
+            )
+        ).decode()
+        lines = scene_library.scene_packets(7520, param, 4)
+        self.assertEqual(
+            [line.hex() for line in lines],
+            [
+                "a300010358580101014d2100ff0f00000e000032",
+                "a3010000001500010000000164035cff00ff3ab6",
+                "a3ffffc2007d0a00030064000000000000000071",
+                "330504601d005800000000000000000000000017",
+            ],
+        )
+
     def test_scene_with_parameters_matches_reference(self):
         self.assertEqual(as_hex(scene_library.scene_packets(212, FOREST_PARAM, 2)), FOREST_EXPECTED)
 
