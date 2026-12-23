@@ -26,7 +26,7 @@
 > [!TIP]
 > **New in the 1.1 beta: paint your lights and preview every effect.**
 > Paint segments by hand, save your own patterns and browse all scenes with an animated preview, right from the light dialog in Home Assistant.
-> To try it, open this repository in the **Marketplace**, choose **Include pre-releases** in its menu and install the **1.1.0b2** update. With HACS on older versions of Home Assistant, enable the **Pre-release** switch of the repository instead. Feedback is very welcome, for example with a [model feedback](https://github.com/casi-3/ha-govee-local-scenes/issues/new?template=model_feedback.yml).
+> To try it, open this repository in the **Marketplace**, choose **Include pre-releases** in its menu and install the **1.1.0b3** update. With HACS on older versions of Home Assistant, enable the **Pre-release** switch of the repository instead. Feedback is very welcome, for example with a [model feedback](https://github.com/casi-3/ha-govee-local-scenes/issues/new?template=model_feedback.yml).
 
 ## ✨ Highlights
 
