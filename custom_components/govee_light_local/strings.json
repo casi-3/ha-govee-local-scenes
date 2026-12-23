@@ -53,6 +53,20 @@
         }
       }
     },
+    "set_led_pattern": {
+      "name": "Set LED pattern",
+      "description": "Repeats a pattern of 1 to 56 LED colors along a Govee RGBIC light.",
+      "fields": {
+        "entity_id": {
+          "name": "Lights",
+          "description": "Govee lights to paint."
+        },
+        "colors": {
+          "name": "Colors",
+          "description": "One hex color per LED, repeated along the light. Null turns an LED off."
+        }
+      }
+    },
     "save_segment_pattern": {
       "name": "Save pattern",
       "description": "Saves a segment pattern. It then appears in the effect list of every Govee light.",
@@ -64,6 +78,10 @@
         "colors": {
           "name": "Colors",
           "description": "One hex color per segment. Null turns a segment off."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "segments paints whole segments, leds repeats the pattern LED by LED."
         }
       }
     },

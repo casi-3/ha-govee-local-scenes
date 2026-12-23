@@ -93,6 +93,7 @@ Categories follow the language of your Home Assistant instance when a translatio
 Open any Govee light and tap **Paint and effects**, next to the Effect menu. The editor opens in a sheet with two tabs:
 
 - **Paint**: pick a color and tap or drag over the segments, the light follows live. Fill all, Gradient (two colors, blended from start to end) and Clear do what they say, the eraser clears a segment. The number of segments can be adjusted with the − and + buttons.
+- **Per-LED**: on RGBIC lights, the Segments / Per-LED switch in Paint lets you draw a pattern of 1 to 56 LEDs instead of whole segments. The pattern repeats along the light, so two cells give alternating LEDs over the whole length. Thanks to @james-sweeney in #16.
 - **Effects**: every scene of the light, with search and categories. Each tile plays an animated preview built from the scene data, and tapping it starts the scene on the light. The preview is an approximation: the light computes the real animation itself.
 
 **Patterns**: tap **Save this pattern** to keep a drawing. Saved patterns are shared by all your Govee lights and appear in the regular **Effect** menu as `My patterns · Name`, so they work in scenes, automations and voice assistants like any other effect. A pattern applied to a light with a different number of segments is stretched to fit.
@@ -109,7 +110,7 @@ data:
   colors: ["#ff2d20", "#ff8a00", "#ffd60a", null, "#0a84ff"]
 ```
 
-Colors are given from the start of the light, one per segment, `null` turns a segment off. Also available: `govee_light_local.save_segment_pattern`, `govee_light_local.delete_segment_pattern` and `govee_light_local.set_segment_count`.
+Colors are given from the start of the light, one per segment, `null` turns a segment off. `govee_light_local.set_led_pattern` takes the same `colors` list, one per LED, and repeats it along the light. Also available: `govee_light_local.save_segment_pattern` (with `mode: leds` for an LED pattern), `govee_light_local.delete_segment_pattern` and `govee_light_local.set_segment_count`.
 
 Known models get the right segment count automatically (H6076: 7, H61D5: 14). Other lights use the count known by `govee-local-api` when there is one, 15 otherwise. It can be adjusted in the editor, but never above the count known for the model, since a light cannot be split into more segments than it has.
 

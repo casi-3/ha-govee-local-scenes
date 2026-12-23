@@ -53,6 +53,20 @@
                 }
             }
         },
+        "set_led_pattern": {
+            "name": "Appliquer un motif par LED",
+            "description": "R\u00e9p\u00e8te un motif de 1 \u00e0 56 couleurs de LED le long d'une lampe Govee RGBIC.",
+            "fields": {
+                "entity_id": {
+                    "name": "Lampes",
+                    "description": "Lampes Govee \u00e0 peindre."
+                },
+                "colors": {
+                    "name": "Couleurs",
+                    "description": "Une couleur hexad\u00e9cimale par LED, r\u00e9p\u00e9t\u00e9e le long de la lampe. Null \u00e9teint une LED."
+                }
+            }
+        },
         "save_segment_pattern": {
             "name": "Enregistrer un motif",
             "description": "Enregistre un motif de segments. Il appara\u00eet ensuite dans la liste des effets de chaque lampe Govee.",
@@ -64,6 +78,10 @@
                 "colors": {
                     "name": "Couleurs",
                     "description": "Une couleur hexad\u00e9cimale par segment. Null \u00e9teint un segment."
+                },
+                "mode": {
+                    "name": "Mode",
+                    "description": "segments peint des segments entiers, leds r\u00e9p\u00e8te le motif LED par LED."
                 }
             }
         },
