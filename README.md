@@ -150,7 +150,7 @@ Thanks to everyone who took the time to test their lights and report back. Other
 ## 🚧 Limitations
 
 - Music mode and DIY scenes are not supported.
-- Some models do not accept scenes over the LAN API, even though their scenes show up in the Effect menu: the H60A6 and the H601B have been reported so far.
+- Some models do not accept scenes over the LAN API, even though their scenes show up in the Effect menu: the H60A6, the H601B and the H60A1 have been reported so far.
 - The **Paint and effects** button is added to the light dialog by a small script, because Home Assistant has no official way for an integration to extend that dialog. A future frontend update may hide it until the integration is updated. The Govee page in the sidebar keeps working either way.
 - Effect previews are approximate, and the colors of some scenes are guessed from their data.
 - The current scene is not read back from the light: if you change it in the Govee app, Home Assistant still shows the last scene it sent.
