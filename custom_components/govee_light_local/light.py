@@ -195,11 +195,12 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             self._attr_effect = effect
             self._save_last_color_state()
             if effect in self._local_effects:
-                if not self.is_on:
-                    await self.coordinator.turn_on(self._device)
-                await self.hass.async_add_executor_job(
-                    send_scene, self._device.ip, self._local_effects[effect]
-                )
+                scene = self._local_effects[effect]
+                transport = self._device.transport
+                if transport is not None and not transport.is_closing():
+                    send_scene(self._device.ip, scene, transport)
+                else:
+                    await self.hass.async_add_executor_job(send_scene, self._device.ip, scene)
             else:
                 _LOGGER.debug("Sending built-in scene %s to %s", effect, self._device.ip)
                 await self.coordinator.set_scene(self._device, effect)
