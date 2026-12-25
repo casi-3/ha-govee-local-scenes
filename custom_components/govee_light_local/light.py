@@ -101,10 +101,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             if GoveeLightFeatures.BRIGHTNESS & capabilities.features:
                 color_modes.add(ColorMode.BRIGHTNESS)
 
-            if (
-                GoveeLightFeatures.SCENES & capabilities.features
-                and capabilities.scenes
-            ):
+            if GoveeLightFeatures.SCENES & capabilities.features and capabilities.scenes:
                 self._attr_supported_features = LightEntityFeature.EFFECT
                 self._attr_effect_list = [_NONE_SCENE, *capabilities.scenes.keys()]
 
@@ -177,10 +174,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
 
         # The light supports both color temperature and RGB, determine which
         # mode the light is in
-        if (
-            self._device.temperature_color is not None
-            and self._device.temperature_color > 0
-        ):
+        if self._device.temperature_color is not None and self._device.temperature_color > 0:
             return ColorMode.COLOR_TEMP
         return ColorMode.RGB
 
@@ -258,9 +252,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         self._last_color_state = (
             color_mode,
             self.brightness,
-            (self.color_temp_kelvin,)
-            if color_mode == ColorMode.COLOR_TEMP
-            else self.rgb_color,
+            (self.color_temp_kelvin,) if color_mode == ColorMode.COLOR_TEMP else self.rgb_color,
         )
 
     async def _restore_last_color_state(self) -> None:

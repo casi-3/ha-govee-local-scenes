@@ -82,6 +82,4 @@ async def async_get_source_ips(
 ) -> set[str]:
     """Get the source ips for Govee local."""
     source_ips = await network.async_get_enabled_source_ips(hass)
-    return {
-        str(source_ip) for source_ip in source_ips if isinstance(source_ip, IPv4Address)
-    }
+    return {str(source_ip) for source_ip in source_ips if isinstance(source_ip, IPv4Address)}
