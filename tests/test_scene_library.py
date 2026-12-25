@@ -11,6 +11,8 @@ MODULE = (
     / "scene_library.py"
 )
 spec = importlib.util.spec_from_file_location("scene_library", MODULE)
+assert spec is not None
+assert spec.loader is not None
 scene_library = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scene_library)
 

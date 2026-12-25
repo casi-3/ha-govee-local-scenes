@@ -32,7 +32,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeLocalConfigEntry) -
     )
 
     async def await_cleanup():
-        cleanup_complete_events: [asyncio.Event] = coordinator.cleanup()
+        cleanup_complete_events: list[asyncio.Event] = coordinator.cleanup()
         with suppress(TimeoutError):
             await asyncio.gather(
                 *[
@@ -53,7 +53,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeLocalConfigEntry) -
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="port_in_use",
-            translation_placeholders={"port": LISTENING_PORT},
+            translation_placeholders={"port": str(LISTENING_PORT)},
         ) from ex
 
     await coordinator.async_config_entry_first_refresh()
