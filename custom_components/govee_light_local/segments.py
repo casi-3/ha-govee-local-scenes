@@ -7,7 +7,7 @@ from typing import Any
 
 MAX_SEGMENTS = 56
 DEFAULT_SEGMENTS = 15
-KNOWN_SEGMENTS = {"H6076": 7, "H61D5": 14}
+KNOWN_SEGMENTS = {"H16B0": 17, "H60B1": 15, "H6076": 7, "H61D5": 14}
 MASK_BYTES = 7
 HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
 RGBIC_SCENE_TYPE = 2

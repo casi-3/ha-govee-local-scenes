@@ -112,7 +112,7 @@ data:
 
 Colors are given from the start of the light, one per segment, `null` turns a segment off. `govee_light_local.set_led_pattern` takes the same `colors` list, one per LED, and repeats it along the light. Also available: `govee_light_local.save_segment_pattern` (with `mode: leds` for an LED pattern), `govee_light_local.delete_segment_pattern` and `govee_light_local.set_segment_count`.
 
-Known models get the right segment count automatically (H6076: 7, H61D5: 14). Other lights use the count known by `govee-local-api` when there is one, 15 otherwise. It can be adjusted in the editor, but never above the count known for the model, since a light cannot be split into more segments than it has.
+Known models get the right segment count automatically (H16B0: 17, H6076: 7, H61D5: 14). Other lights use the count known by `govee-local-api` when there is one, 15 otherwise. It can be adjusted in the editor, but never above the count known for the model, since a light cannot be split into more segments than it has.
 
 ## ⚙️ How it works
 

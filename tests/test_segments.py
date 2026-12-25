@@ -100,6 +100,14 @@ class ResampleTest(unittest.TestCase):
         self.assertEqual(segments.max_count("H6076"), 7)
         self.assertEqual(segments.max_count("H61D5", 10), 14)
 
+    def test_floor_lamp_3_covers_the_pole_and_both_rings(self):
+        self.assertEqual(segments.default_count("H16B0"), 17)
+        self.assertEqual(segments.max_count("H16B0"), 17)
+
+    def test_torchiere_is_not_limited_to_the_reported_count(self):
+        self.assertEqual(segments.default_count("H60B1", 3), 15)
+        self.assertEqual(segments.max_count("H60B1", 3), 15)
+
     def test_max_count_is_the_reported_count(self):
         self.assertEqual(segments.max_count("H70C5", 10), 10)
 
