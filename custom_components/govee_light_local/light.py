@@ -363,7 +363,9 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             and (colors := self._store.patterns.get(name))
         ):
             await self.hass.async_add_executor_job(
-                send_scene, self._device.ip, led_scene(code, colors[:MAX_SEGMENTS], name=name)
+                send_scene,
+                self._device.ip,
+                led_scene(code, colors[:MAX_SEGMENTS], name=name, sku=self.sku),
             )
             return
         await self._async_send_colors(self._pattern_colors(effect))
@@ -389,7 +391,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         code = self.rgbic_code
         if code is None:
             raise HomeAssistantError(f"{self.entity_id} does not support per-LED patterns")
-        scene = led_scene(code, colors)
+        scene = led_scene(code, colors, sku=self.sku)
         if not self.is_on:
             await self.coordinator.turn_on(self._device)
         await self.hass.async_add_executor_job(send_scene, self._device.ip, scene)

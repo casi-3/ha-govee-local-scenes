@@ -171,9 +171,44 @@ class LedSceneTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             segments.led_scene(2143, ["rouge"])
 
+    def test_led_scene_covers_a_long_string_in_two_halves(self):
+        colors = ["#ff0000", "#00ff00", "#0000ff", "#ffffff"]
+        raw = base64.b64decode(segments.led_scene(12322, colors, sku="h70c5")["param"])
+        size = raw[1]
+        first, second = raw[2 : 2 + size], raw[3 + size :]
+        self.assertEqual(raw[0], 2)
+        self.assertEqual(raw[2 + size], size)
+        self.assertEqual(len(second), size)
+        self.assertEqual((first[0], second[0]), (0x50, 0x55))
+        self.assertEqual(first[1:16], second[1:16])
+        self.assertEqual(first[16:28].hex(), "ff000000ff000000ffffffff")
+        self.assertEqual(second[16:28].hex(), "0000ffffffffff000000ff00")
+
+    def test_led_scene_halves_continue_the_pattern_at_every_length(self):
+        for count in range(1, 57):
+            colors = [f"#0000{index + 1:02x}" for index in range(count)]
+            raw = base64.b64decode(segments.led_scene(12322, colors, sku="H70C5")["param"])
+            size = raw[1]
+            shown = []
+            for record in (raw[2 : 2 + size], raw[3 + size :]):
+                blues = record[18 : 16 + 3 * count : 3]
+                shown.extend(blues[led % count] for led in range(150))
+            self.assertEqual(shown, [led % count + 1 for led in range(300)])
+
+    def test_led_scene_keeps_one_layer_on_other_models(self):
+        colors = ["#ff0000", "#00ff00"]
+        for sku in ("", "H70C4", "H6076"):
+            self.assertEqual(
+                segments.led_scene(12322, colors, sku=sku), segments.led_scene(12322, colors)
+            )
+
     def test_led_scene_produces_valid_scene_packets(self):
-        for colors in (["#00ffff", "#ffff00", "#ff00ff"], ["#ff0000"] * 56):
-            scene = segments.led_scene(12322, colors)
+        for colors, sku in (
+            (["#00ffff", "#ffff00", "#ff00ff"], ""),
+            (["#ff0000"] * 56, ""),
+            (["#ff0000"] * 56, "H70C5"),
+        ):
+            scene = segments.led_scene(12322, colors, sku=sku)
             lines = scene_library.scene_packets(scene["code"], scene["param"], scene["type"])
             self.assertGreaterEqual(len(lines), 2)
             for line in lines:

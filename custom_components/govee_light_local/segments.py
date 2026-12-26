@@ -11,8 +11,12 @@ KNOWN_SEGMENTS = {"H16B0": 17, "H60B1": 15, "H6076": 7, "H61D5": 14}
 MASK_BYTES = 7
 HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
 RGBIC_SCENE_TYPE = 2
-RGBIC_STATIC_HEADER = bytes([0, 0, 0, 1, 2, 1, 0xFF, 0xFF, 0, 0, 0, 0, 1, 0, 0])
+RGBIC_STATIC_HEADER = bytes([0, 0, 1, 2, 1, 0xFF, 0xFF, 0, 0, 0, 0, 1, 0, 0])
 RGBIC_TRAILER = bytes(7)
+RGBIC_FULL = 0x00
+RGBIC_FIRST_HALF = 0x50
+RGBIC_SECOND_HALF = 0x55
+SPLIT_LED_COUNTS = {"H70C5": 300}
 
 
 def default_count(sku: str, reported: int = 0) -> int:
@@ -83,14 +87,28 @@ def rgbic_code(scenes: Iterable[dict[str, Any]]) -> int | None:
     return None
 
 
+def _led_record(area: int, colors: list[str | None]) -> bytes:
+    triples = b"".join(bytes(parse_color(color)) for color in colors)
+    return bytes([area]) + RGBIC_STATIC_HEADER + bytes([len(colors)]) + triples + RGBIC_TRAILER
+
+
 def led_scene(
-    code: int, colors: list[str | None], name: str | None = None
+    code: int, colors: list[str | None], name: str | None = None, sku: str = ""
 ) -> dict[str, Any]:
     if not 1 <= len(colors) <= MAX_SEGMENTS:
         raise ValueError(f"Between 1 and {MAX_SEGMENTS} colors are supported")
-    triples = b"".join(bytes(parse_color(color)) for color in colors)
-    record = RGBIC_STATIC_HEADER + bytes([len(colors)]) + triples + RGBIC_TRAILER
-    payload = bytes([1, len(record)]) + record
+    led_count = SPLIT_LED_COUNTS.get(str(sku).upper())
+    if led_count:
+        shift = led_count // 2 % len(colors)
+        records = [
+            _led_record(RGBIC_FIRST_HALF, colors),
+            _led_record(RGBIC_SECOND_HALF, colors[shift:] + colors[:shift]),
+        ]
+    else:
+        records = [_led_record(RGBIC_FULL, colors)]
+    payload = bytes([len(records)]) + b"".join(
+        bytes([len(record)]) + record for record in records
+    )
     return {
         "code": int(code),
         "param": base64.b64encode(payload).decode(),
