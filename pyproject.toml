@@ -9,3 +9,6 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 force-sort-within-sections = true
 known-first-party = ["homeassistant"]
 known-third-party = ["govee_local_api", "voluptuous"]
+
+[tool.ty.rules]
+import-not-found = "ignore"

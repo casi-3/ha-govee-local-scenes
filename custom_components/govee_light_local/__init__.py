@@ -32,7 +32,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeLocalConfigEntry) -
     )
 
     async def await_cleanup():
-        cleanup_complete_events: [asyncio.Event] = coordinator.cleanup()
+        cleanup_complete_events: list[asyncio.Event] = coordinator.cleanup()
         with suppress(TimeoutError):
             await asyncio.gather(
                 *[
@@ -53,7 +53,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeLocalConfigEntry) -
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="port_in_use",
-            translation_placeholders={"port": LISTENING_PORT},
+            translation_placeholders={"port": str(LISTENING_PORT)},
         ) from ex
 
     await coordinator.async_config_entry_first_refresh()
@@ -82,6 +82,4 @@ async def async_get_source_ips(
 ) -> set[str]:
     """Get the source ips for Govee local."""
     source_ips = await network.async_get_enabled_source_ips(hass)
-    return {
-        str(source_ip) for source_ip in source_ips if isinstance(source_ip, IPv4Address)
-    }
+    return {str(source_ip) for source_ip in source_ips if isinstance(source_ip, IPv4Address)}

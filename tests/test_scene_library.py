@@ -11,6 +11,8 @@ MODULE = (
     / "scene_library.py"
 )
 spec = importlib.util.spec_from_file_location("scene_library", MODULE)
+assert spec is not None
+assert spec.loader is not None
 scene_library = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scene_library)
 
@@ -57,8 +59,7 @@ class ScenePacketTests(unittest.TestCase):
     def test_hexa_ultra_scene_matches_the_app_frames(self):
         param = base64.b64encode(
             bytes.fromhex(
-                "22580101014d2100ff0f00000e000000000015000100"
-                "00000164035cff00ff3affc2007d0a00030064"
+                "22580101014d2100ff0f00000e00000000001500010000000164035cff00ff3affc2007d0a00030064"
             )
         ).decode()
         lines = scene_library.scene_packets(7520, param, 4)
