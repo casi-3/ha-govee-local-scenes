@@ -133,12 +133,13 @@ If no catalog can be found, the light keeps the scenes of the built-in integrati
 | H1630 | [trampler-20](https://github.com/trampler-20) |
 | H16B0 | [trampler-20](https://github.com/trampler-20) |
 | H3A53 | [Shmo-jo](https://github.com/Shmo-jo) |
-| H6022 | [ninet4-ha](https://github.com/ninet4-ha) |
+| H6022 | [ninet4-ha](https://github.com/ninet4-ha), [Proee-pm](https://github.com/Proee-pm) |
 | H60B1 | [trampler-20](https://github.com/trampler-20) |
 | H6076 | [casi-3](https://github.com/casi-3), [trampler-20](https://github.com/trampler-20) |
 | H610A | [Shmo-jo](https://github.com/Shmo-jo) |
 | H61D5 | [casi-3](https://github.com/casi-3) |
 | H61E1 | [DevoliaEsp](https://www.reddit.com/user/DevoliaEsp) |
+| H61F2 | [Proee-pm](https://github.com/Proee-pm) |
 | H6159 | [Shmo-jo](https://github.com/Shmo-jo) |
 | H6175 | [dansharpy](https://www.reddit.com/user/dansharpy) |
 | H706C | [rafitigay](https://github.com/rafitigay) |
