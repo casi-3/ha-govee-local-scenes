@@ -26,7 +26,7 @@ from .const import DATA_LIGHTS, DATA_STORE, DEVICE_TIMEOUT, DOMAIN, MANUFACTURER
 from .coordinator import GoveeLocalApiCoordinator, GoveeLocalConfigEntry
 from .patterns import MODE_LEDS, PatternStore, pattern_label, pattern_name
 from .preview import animation
-from .scene_library import SceneLibrary, send_lines, send_scene
+from .scene_library import SceneLibrary, match_effect, send_lines, send_scene
 from .segments import (
     MAX_SEGMENTS,
     default_count,
@@ -204,20 +204,18 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             brightness: int = int((float(kwargs[ATTR_BRIGHTNESS]) / 255.0) * 100.0)
             await self.coordinator.set_brightness(self._device, brightness)
 
-        effect = kwargs.get(ATTR_EFFECT)
-        pattern = pattern_name(effect, self._store.patterns if self._store else ())
+        requested = kwargs.get(ATTR_EFFECT)
+        pattern = pattern_name(requested, self._store.patterns if self._store else ())
         if pattern is not None:
             label = f"{pattern_label(self.hass.config.language)} · {pattern}"
             if label not in self._pattern_effects:
                 self._refresh_patterns()
-            effect = label
+            requested = label
             kwargs[ATTR_EFFECT] = label
-        if (
-            effect
-            and effect != _NONE_SCENE
-            and self._attr_effect_list
-            and effect in self._attr_effect_list
-        ):
+        effect = match_effect(requested, self._attr_effect_list)
+        if requested and effect is None:
+            _LOGGER.warning("Unknown effect %r for %s", requested, self.entity_id)
+        if effect and effect != _NONE_SCENE:
             self._attr_effect = effect
             self._save_last_color_state()
             if effect in self._pattern_effects:
@@ -245,7 +243,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             self._last_color_state = None
             temperature: float = kwargs[ATTR_COLOR_TEMP_KELVIN]
             await self.coordinator.set_temperature(self._device, int(temperature))
-        elif effect == _NONE_SCENE and self._attr_effect_list:
+        elif effect == _NONE_SCENE:
             self._attr_effect = None
             await self._restore_last_color_state()
 

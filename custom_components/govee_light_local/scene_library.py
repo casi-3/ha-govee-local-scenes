@@ -134,6 +134,19 @@ def parse_library(sku: str, payload: dict[str, Any]) -> dict[str, Any]:
     return {"sku": sku, "version": CATALOG_VERSION, "scenes": scenes}
 
 
+def clean_name(name: str) -> str:
+    return " ".join(str(name).split())
+
+
+def match_effect(effect: str | None, effects: list[str] | None) -> str | None:
+    if not effect or not effects:
+        return None
+    if effect in effects:
+        return effect
+    cleaned = clean_name(effect)
+    return cleaned if cleaned in effects else None
+
+
 def effect_names(catalog: dict[str, Any], language: str) -> dict[str, dict[str, Any]]:
     labels = CATEGORY_LABELS.get(language.split("-")[0].lower(), {})
     order = {name: index for index, name in enumerate(CATEGORY_ORDER)}
@@ -145,6 +158,7 @@ def effect_names(catalog: dict[str, Any], language: str) -> dict[str, dict[str, 
     for scene in ranked:
         category = labels.get(scene["category"], scene["category"])
         label = f"{category} · {scene['name']}" if category else scene["name"]
+        label = clean_name(label)
         if label in named:
             label = f"{label} ({scene['code']})"
         named[label] = scene
