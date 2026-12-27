@@ -207,6 +207,26 @@ class CatalogTests(unittest.TestCase):
             list(scene_library.effect_names(catalog, "en")), ["Natural · Sea", "Natural · Sea (2)"]
         )
 
+    def test_effect_names_only_use_regular_spaces(self):
+        scene = {"category": "Universe", "name": "Milky\u00a0Way ", "code": 7, "type": 0}
+        self.assertEqual(
+            list(scene_library.effect_names({"scenes": [scene]}, "en")), ["Universe · Milky Way"]
+        )
+
+    def test_match_effect_accepts_any_kind_of_space(self):
+        effects = ["none", "Universe · Milky Way"]
+        for effect in ("Universe · Milky Way", "Universe · Milky\u00a0Way"):
+            self.assertEqual(scene_library.match_effect(effect, effects), "Universe · Milky Way")
+
+    def test_match_effect_keeps_a_listed_name_untouched(self):
+        effect = "Milky\u00a0Way"
+        self.assertEqual(scene_library.match_effect(effect, [effect]), effect)
+
+    def test_match_effect_refuses_unknown_names(self):
+        self.assertIsNone(scene_library.match_effect("Nope", ["none"]))
+        self.assertIsNone(scene_library.match_effect("Nope", None))
+        self.assertIsNone(scene_library.match_effect(None, ["none"]))
+
     def test_bundled_catalog_is_valid(self):
         import json
 
