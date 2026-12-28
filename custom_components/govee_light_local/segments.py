@@ -8,6 +8,7 @@ from typing import Any
 MAX_SEGMENTS = 56
 DEFAULT_SEGMENTS = 15
 KNOWN_SEGMENTS = {"H16B0": 17, "H6076": 7, "H61D5": 14}
+DIM_DARK_SEGMENTS = {"H16B0"}
 MASK_BYTES = 7
 HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
 RGBIC_SCENE_TYPE = 2
@@ -54,7 +55,26 @@ def _finish(data: list[int]) -> bytes:
     return bytes(data) + bytes(19 - len(data)) + bytes([checksum])
 
 
-def segment_packets(colors: list[str | None]) -> list[bytes]:
+def dims_dark_segments(sku: str) -> bool:
+    return str(sku).upper() in DIM_DARK_SEGMENTS
+
+
+def _mask(indexes: Iterable[int]) -> list[int]:
+    mask = [0] * MASK_BYTES
+    for index in indexes:
+        mask[index // 8] |= 1 << (index % 8)
+    return mask
+
+
+def _brightness_packet(brightness: int, indexes: Iterable[int]) -> bytes:
+    return _finish([0x33, 0x05, 0x15, 0x02, brightness, *_mask(indexes)])
+
+
+def light_all_packets(count: int) -> list[bytes]:
+    return [_brightness_packet(100, range(count))]
+
+
+def segment_packets(colors: list[str | None], dim_dark: bool = False) -> list[bytes]:
     if len(colors) > MAX_SEGMENTS:
         raise ValueError(f"At most {MAX_SEGMENTS} segments are supported")
     groups: dict[tuple[int, int, int], list[int]] = {}
@@ -62,10 +82,16 @@ def segment_packets(colors: list[str | None]) -> list[bytes]:
         groups.setdefault(parse_color(color), []).append(index)
     lines = []
     for (red, green, blue), indexes in groups.items():
-        mask = [0] * MASK_BYTES
-        for index in indexes:
-            mask[index // 8] |= 1 << (index % 8)
-        lines.append(_finish([0x33, 0x05, 0x15, 0x01, red, green, blue, 0, 0, 0, 0, 0, *mask]))
+        lines.append(
+            _finish([0x33, 0x05, 0x15, 0x01, red, green, blue, 0, 0, 0, 0, 0, *_mask(indexes)])
+        )
+    if dim_dark:
+        dark = groups.get((0, 0, 0), [])
+        lit = [index for index in range(len(colors)) if index not in dark]
+        if lit:
+            lines.append(_brightness_packet(100, lit))
+        if dark:
+            lines.append(_brightness_packet(0, dark))
     return lines
 
 

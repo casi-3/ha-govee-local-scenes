@@ -30,7 +30,9 @@ from .scene_library import SceneLibrary, match_effect, send_scene, send_segments
 from .segments import (
     MAX_SEGMENTS,
     default_count,
+    dims_dark_segments,
     led_scene,
+    light_all_packets,
     max_count,
     resample,
     rgbic_code,
@@ -78,6 +80,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
     _attr_supported_color_modes: set[ColorMode]
     _fixed_color_mode: ColorMode | None = None
     _attr_effect_list: list[str] | None = None
+    _maybe_dimmed = True
     _attr_effect: str | None = None
     _attr_supported_features: LightEntityFeature = LightEntityFeature(0)
     _last_color_state: (
@@ -237,12 +240,14 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             self._last_color_state = None
             red, green, blue = kwargs[ATTR_RGB_COLOR]
             await self.coordinator.set_rgb_color(self._device, red, green, blue)
+            await self._async_light_all_segments()
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
             self._attr_color_mode = ColorMode.COLOR_TEMP
             self._attr_effect = None
             self._last_color_state = None
             temperature: float = kwargs[ATTR_COLOR_TEMP_KELVIN]
             await self.coordinator.set_temperature(self._device, int(temperature))
+            await self._async_light_all_segments()
         elif effect == _NONE_SCENE:
             self._attr_effect = None
             await self._restore_last_color_state()
@@ -366,20 +371,30 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
                 led_scene(code, colors[:MAX_SEGMENTS], name=name, sku=self.sku),
             )
             return
-        await self._async_send_colors(self._pattern_colors(effect))
+        await self._async_send_segments(self._segment_packets(self._pattern_colors(effect)))
 
-    async def _async_send_colors(self, colors: list[str | None]) -> None:
+    def _segment_packets(self, colors: list[str | None]) -> list[bytes]:
+        return segment_packets(colors, dims_dark_segments(self.sku))
+
+    async def _async_send_segments(self, packets: list[bytes]) -> None:
+        self._maybe_dimmed = True
+        await self.hass.async_add_executor_job(send_segments, self._device.ip, packets)
+
+    async def _async_light_all_segments(self) -> None:
+        if not self._maybe_dimmed or not dims_dark_segments(self.sku):
+            return
+        self._maybe_dimmed = False
         await self.hass.async_add_executor_job(
-            send_segments, self._device.ip, segment_packets(colors)
+            send_segments, self._device.ip, light_all_packets(self.max_segment_count)
         )
 
     async def async_paint(self, colors: list[str | None], final: bool = True) -> None:
         if not self.available:
             raise HomeAssistantError(f"{self.entity_id} is not responding")
-        packets = segment_packets(colors[: self.segment_count])
+        packets = self._segment_packets(colors[: self.segment_count])
         if not self.is_on:
             await self.coordinator.turn_on(self._device)
-        await self.hass.async_add_executor_job(send_segments, self._device.ip, packets)
+        await self._async_send_segments(packets)
         if final:
             self._attr_effect = None
             self._last_color_state = None
@@ -421,6 +436,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
                     await self.coordinator.set_rgb_color(self._device, *color)
                 elif color_mode == ColorMode.COLOR_TEMP:
                     await self.coordinator.set_temperature(self._device, *color)
+                await self._async_light_all_segments()
             if brightness:
                 await self.coordinator.set_brightness(
                     self._device, int((float(brightness) / 255.0) * 100.0)

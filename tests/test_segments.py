@@ -54,6 +54,28 @@ class SegmentPacketsTest(unittest.TestCase):
     def test_off_segments_are_sent_black(self):
         self.assertEqual(segments.segment_packets([None])[0][4:7], bytes(3))
 
+    def test_dark_segments_are_dimmed_and_lit_ones_restored(self):
+        lines = segments.segment_packets(["#ff0000", None, "#000000", "#00ff00"], dim_dark=True)
+        self.assertEqual(lines[:-2], segments.segment_packets(["#ff0000", None, None, "#00ff00"]))
+        self.assertEqual(lines[-2][:12].hex(), "330515026409000000000000")
+        self.assertEqual(lines[-1][:12].hex(), "330515020006000000000000")
+        for line in lines:
+            self.assertEqual(len(line), 20)
+            self.assertEqual(line[19], xor(line[:19]))
+
+    def test_dimming_skips_the_empty_group(self):
+        lit = segments.segment_packets(["#ff0000"] * 17, dim_dark=True)
+        dark = segments.segment_packets([None] * 17, dim_dark=True)
+        self.assertEqual([line[4:8].hex() for line in lit[1:]], ["64ffff01"])
+        self.assertEqual([line[4:8].hex() for line in dark[1:]], ["00ffff01"])
+
+    def test_light_all_restores_every_segment(self):
+        self.assertEqual(segments.light_all_packets(17)[0][:12].hex(), "3305150264ffff0100000000")
+
+    def test_only_the_h16b0_dims_dark_segments(self):
+        self.assertTrue(segments.dims_dark_segments("h16b0"))
+        self.assertFalse(segments.dims_dark_segments("H6076"))
+
     def test_every_frame_is_twenty_bytes_with_xor_checksum(self):
         colors = [f"#{i * 4:02x}{255 - i:02x}10" for i in range(56)]
         for line in segments.segment_packets(colors):
