@@ -105,6 +105,7 @@ If no catalog can be found, the light keeps the scenes of the built-in integrati
 | H16B0 | [trampler-20](https://github.com/trampler-20) |
 | H3A53 | [Shmo-jo](https://github.com/Shmo-jo) |
 | H6022 | [ninet4-ha](https://github.com/ninet4-ha), [Proee-pm](https://github.com/Proee-pm) |
+| H6046 | [Proee-pm](https://github.com/Proee-pm) |
 | H60B1 | [trampler-20](https://github.com/trampler-20) |
 | H6076 | [casi-3](https://github.com/casi-3), [trampler-20](https://github.com/trampler-20) |
 | H610A | [Shmo-jo](https://github.com/Shmo-jo) |
@@ -125,7 +126,7 @@ Thanks to everyone who took the time to test their lights and report back. Other
 ## 🚧 Limitations
 
 - Music mode and DIY scenes are not supported.
-- Some models do not accept scenes over the LAN API, even though their scenes show up in the Effect menu: the H60A6, the H601B and the H60A1 have been reported so far.
+- Some models do not accept scenes over the LAN API, even though their scenes show up in the Effect menu: the H6006, the H60A6, the H601B and the H60A1 have been reported so far.
 - The current scene is not read back from the light: if you change it in the Govee app, Home Assistant still shows the last scene it sent.
 - This is a snapshot of the built-in integration from Home Assistant 2026.10. Updates to the built-in version are not applied automatically.
 
