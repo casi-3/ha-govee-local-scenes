@@ -3,6 +3,7 @@ import importlib.util
 from pathlib import Path
 from typing import ClassVar
 import unittest
+from unittest import mock
 
 MODULE = (
     Path(__file__).resolve().parents[1]
@@ -133,6 +134,18 @@ class ScenePacketTests(unittest.TestCase):
     def test_every_packet_is_twenty_bytes(self):
         for line in scene_library.scene_packets(212, FOREST_PARAM, 2):
             self.assertEqual(len(line), 20)
+
+
+class SegmentLogTests(unittest.TestCase):
+    def test_segment_frames_are_logged_then_sent(self):
+        lines = [bytes([0x33, 0x05, 0x15]), bytes([0x33, 0x05, 0x16])]
+        with (
+            mock.patch.object(scene_library, "send_lines") as send,
+            self.assertLogs(scene_library._LOGGER, "DEBUG") as logs,
+        ):
+            scene_library.send_segments("host", lines)
+        send.assert_called_once_with("host", lines)
+        self.assertIn("33 05 15 | 33 05 16", logs.output[0])
 
 
 class CatalogTests(unittest.TestCase):

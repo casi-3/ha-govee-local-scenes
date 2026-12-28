@@ -26,7 +26,7 @@ from .const import DATA_LIGHTS, DATA_STORE, DEVICE_TIMEOUT, DOMAIN, MANUFACTURER
 from .coordinator import GoveeLocalApiCoordinator, GoveeLocalConfigEntry
 from .patterns import MODE_LEDS, PatternStore, pattern_label, pattern_name
 from .preview import animation
-from .scene_library import SceneLibrary, match_effect, send_lines, send_scene
+from .scene_library import SceneLibrary, match_effect, send_scene, send_segments
 from .segments import (
     MAX_SEGMENTS,
     default_count,
@@ -369,7 +369,9 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         await self._async_send_colors(self._pattern_colors(effect))
 
     async def _async_send_colors(self, colors: list[str | None]) -> None:
-        await self.hass.async_add_executor_job(send_lines, self._device.ip, segment_packets(colors))
+        await self.hass.async_add_executor_job(
+            send_segments, self._device.ip, segment_packets(colors)
+        )
 
     async def async_paint(self, colors: list[str | None], final: bool = True) -> None:
         if not self.available:
@@ -377,7 +379,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         packets = segment_packets(colors[: self.segment_count])
         if not self.is_on:
             await self.coordinator.turn_on(self._device)
-        await self.hass.async_add_executor_job(send_lines, self._device.ip, packets)
+        await self.hass.async_add_executor_job(send_segments, self._device.ip, packets)
         if final:
             self._attr_effect = None
             self._last_color_state = None
