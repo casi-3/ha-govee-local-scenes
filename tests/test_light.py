@@ -1,28 +1,34 @@
 import asyncio
+from types import SimpleNamespace
 from typing import Any, cast
 import unittest
 from unittest.mock import patch
 
 from custom_components.govee_light_local.light import GoveeLight
+from custom_components.govee_light_local.patterns import PatternBook
 
 LOCAL_SCENE = {"name": "Test", "code": 22, "param": None, "type": 0}
+RGBIC_SCENE = {"name": "Rgbic", "code": 300, "param": "AAAA", "type": 2}
 
 
 class _Transport:
     def __init__(self, events):
         self.events = events
+        self.closing = False
 
     def is_closing(self):
-        return False
+        return self.closing
 
     def sendto(self, payload, addr):
-        self.events.append("local_scene")
+        self.events.append("packet")
 
 
 class _Device:
     def __init__(self, events):
         self.ip = "192.168.1.10"
         self.sku = "H6076"
+        self.fingerprint = "test"
+        self.capabilities = None
         self.on = False
         self.brightness = 40
         self.temperature_color = 0
@@ -38,6 +44,7 @@ class _Coordinator:
         self.events.append("brightness")
 
     async def turn_on(self, device):
+        device.on = True
         self.events.append("turn_on")
 
     async def set_scene(self, device, scene):
@@ -69,11 +76,70 @@ def _turn_on(entity, **kwargs):
         asyncio.run(entity.async_turn_on(**kwargs))
 
 
+def _pattern_entity(events, mode):
+    entity = _entity(events, {"Test · Rgbic": RGBIC_SCENE})
+    store = PatternBook()
+    store.upsert("Mine", ["#ff0000", "#00ff00"], mode)
+    entity._store = cast(Any, store)
+    entity._pattern_effects = {"My patterns · Mine": "Mine"}
+    entity._attr_effect_list = ["none", "My patterns · Mine"]
+    entity.hass = cast(Any, SimpleNamespace(config=SimpleNamespace(language="en")))
+    return entity
+
+
+class PatternTests(unittest.TestCase):
+    def test_led_pattern_is_sent_before_turn_on(self):
+        events = []
+        entity = _pattern_entity(events, "leds")
+        _turn_on(entity, brightness=102, effect="My patterns · Mine")
+        self.assertEqual(events, ["packet", "brightness", "turn_on"])
+
+    def test_segment_pattern_is_sent_after_turn_on(self):
+        events = []
+        entity = _pattern_entity(events, "segments")
+        _turn_on(entity, brightness=102, effect="My patterns · Mine")
+        self.assertEqual(events, ["turn_on", "packet", "brightness"])
+
+    def test_painting_an_off_light(self):
+        for method, expected in (
+            ("async_paint", ["turn_on", "packet"]),
+            ("async_paint_leds", ["packet", "turn_on"]),
+        ):
+            with self.subTest(method=method):
+                events = []
+                entity = _pattern_entity(events, "segments")
+                with (
+                    patch.object(GoveeLight, "available", True),
+                    patch.object(GoveeLight, "async_write_ha_state"),
+                ):
+                    asyncio.run(getattr(entity, method)(["#ff0000", "#00ff00"]))
+                self.assertEqual(events, expected)
+
+    def test_closed_connection_uses_the_executor(self):
+        events = []
+        entity = _pattern_entity(events, "leds")
+        entity._device.transport.closing = True
+
+        async def run(send, ip, payload):
+            events.append(send.__name__)
+
+        entity.hass.async_add_executor_job = run
+        _turn_on(entity, effect="My patterns · Mine")
+        self.assertEqual(events, ["send_scene", "turn_on"])
+
+    def test_h16b0_lights_all_segments_after_a_color(self):
+        events = []
+        entity = _entity(events)
+        entity._device.sku = "H16B0"
+        _turn_on(entity, rgb_color=(10, 20, 30))
+        self.assertEqual(events, ["color", "packet", "turn_on"])
+
+
 class TurnOnTests(unittest.TestCase):
     def test_scene_then_brightness_then_turn_on(self):
         for name, local_effects, scene_event in (
             ("builtin", {}, "scene"),
-            ("local", {"Test · Scene": LOCAL_SCENE}, "local_scene"),
+            ("local", {"Test · Scene": LOCAL_SCENE}, "packet"),
         ):
             with self.subTest(scene=name):
                 events = []

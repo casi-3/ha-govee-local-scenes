@@ -145,7 +145,7 @@ class SegmentLogTests(unittest.TestCase):
             self.assertLogs(scene_library._LOGGER, "DEBUG") as logs,
         ):
             scene_library.send_segments("host", lines)
-        send.assert_called_once_with("host", lines)
+        send.assert_called_once_with("host", lines, None)
         self.assertIn("33 05 15 | 33 05 16", logs.output[0])
 
 

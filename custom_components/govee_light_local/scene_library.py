@@ -96,9 +96,9 @@ def send_scene(ip: str, scene: dict[str, Any], transport: Any = None) -> None:
     send_lines(ip, lines, transport)
 
 
-def send_segments(ip: str, lines: list[bytes]) -> None:
+def send_segments(ip: str, lines: list[bytes], transport: Any = None) -> None:
     _LOGGER.debug("Sending segments to %s: %s", ip, " | ".join(line.hex(" ") for line in lines))
-    send_lines(ip, lines)
+    send_lines(ip, lines, transport)
 
 
 def send_lines(ip: str, lines: list[bytes], transport: Any = None) -> None:

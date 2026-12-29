@@ -1,5 +1,6 @@
 """Govee light local."""
 
+from collections.abc import Callable
 import logging
 from typing import Any, override
 
@@ -220,16 +221,9 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             self._attr_effect = effect
             self._save_last_color_state()
             if effect in self._pattern_effects:
-                if not self.is_on:
-                    await self.coordinator.turn_on(self._device)
                 await self._async_send_pattern(effect)
             elif effect in self._local_effects:
-                scene = self._local_effects[effect]
-                transport = self._device.transport
-                if transport is not None and not transport.is_closing():
-                    send_scene(self._device.ip, scene, transport)
-                else:
-                    await self.hass.async_add_executor_job(send_scene, self._device.ip, scene)
+                await self._async_send(send_scene, self._local_effects[effect])
             else:
                 _LOGGER.debug("Sending built-in scene %s to %s", effect, self._device.ip)
                 await self.coordinator.set_scene(self._device, effect)
@@ -357,6 +351,13 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         colors = self._store.patterns.get(name, []) if self._store else []
         return resample(colors, self.segment_count)
 
+    async def _async_send(self, send: Callable[..., None], payload: Any) -> None:
+        transport = self._device.transport
+        if transport is not None and not transport.is_closing():
+            send(self._device.ip, payload, transport)
+        else:
+            await self.hass.async_add_executor_job(send, self._device.ip, payload)
+
     async def _async_send_pattern(self, effect: str) -> None:
         name = self._pattern_effects.get(effect)
         if not name:
@@ -368,12 +369,12 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             and code is not None
             and (colors := self._store.patterns.get(name))
         ):
-            await self.hass.async_add_executor_job(
-                send_scene,
-                self._device.ip,
-                led_scene(code, colors[:MAX_SEGMENTS], name=name, sku=self.sku),
+            await self._async_send(
+                send_scene, led_scene(code, colors[:MAX_SEGMENTS], name=name, sku=self.sku)
             )
             return
+        if not self.is_on:
+            await self.coordinator.turn_on(self._device)
         await self._async_send_segments(self._segment_packets(self._pattern_colors(effect)))
 
     def _segment_packets(self, colors: list[str | None]) -> list[bytes]:
@@ -381,15 +382,13 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
 
     async def _async_send_segments(self, packets: list[bytes]) -> None:
         self._maybe_dimmed = True
-        await self.hass.async_add_executor_job(send_segments, self._device.ip, packets)
+        await self._async_send(send_segments, packets)
 
     async def _async_light_all_segments(self) -> None:
         if not self._maybe_dimmed or not dims_dark_segments(self.sku):
             return
         self._maybe_dimmed = False
-        await self.hass.async_add_executor_job(
-            send_segments, self._device.ip, light_all_packets(self.max_segment_count)
-        )
+        await self._async_send(send_segments, light_all_packets(self.max_segment_count))
 
     async def async_paint(self, colors: list[str | None], final: bool = True) -> None:
         if not self.available:
@@ -410,9 +409,9 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         if code is None:
             raise HomeAssistantError(f"{self.entity_id} does not support per-LED patterns")
         scene = led_scene(code, colors, sku=self.sku)
+        await self._async_send(send_scene, scene)
         if not self.is_on:
             await self.coordinator.turn_on(self._device)
-        await self.hass.async_add_executor_job(send_scene, self._device.ip, scene)
         if final:
             self._attr_effect = None
             self._last_color_state = None
