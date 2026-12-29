@@ -147,19 +147,11 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         """Return true if device is on (brightness above 0)."""
         return self._device.on
 
-    @is_on.setter
-    def is_on(self, value: bool | None) -> None:
-        raise AttributeError("is_on is read-only")
-
     @property
     @override
     def brightness(self) -> int:
         """Return the brightness of this light between 0..255."""
         return int((self._device.brightness / 100.0) * 255.0)
-
-    @brightness.setter
-    def brightness(self, value: int | None) -> None:
-        raise AttributeError("brightness is read-only")
 
     @property
     @override
@@ -172,10 +164,6 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
     def rgb_color(self) -> tuple[int, int, int] | None:
         """Return the rgb color."""
         return self._device.rgb_color
-
-    @rgb_color.setter
-    def rgb_color(self, value: tuple[int, int, int] | None) -> None:
-        raise AttributeError("rgb_color is read-only")
 
     @property
     @override
@@ -191,17 +179,9 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             return ColorMode.COLOR_TEMP
         return ColorMode.RGB
 
-    @color_mode.setter
-    def color_mode(self, value: ColorMode | None) -> None:
-        raise AttributeError("color_mode is read-only")
-
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the device on."""
-        if ATTR_BRIGHTNESS in kwargs:
-            brightness: int = int((float(kwargs[ATTR_BRIGHTNESS]) / 255.0) * 100.0)
-            await self.coordinator.set_brightness(self._device, brightness)
-
         requested = kwargs.get(ATTR_EFFECT)
         effect = match_effect(requested, self._attr_effect_list)
         if requested and effect is None:

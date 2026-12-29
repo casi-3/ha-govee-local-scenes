@@ -12,3 +12,4 @@ known-third-party = ["govee_local_api", "voluptuous"]
 
 [tool.ty.rules]
 import-not-found = "ignore"
+incompatible-property-override = "ignore"
