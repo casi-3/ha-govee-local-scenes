@@ -62,16 +62,16 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
     _attr_translation_key = "govee_light"
     _attr_has_entity_name = True
     _attr_name = None
-    _attr_supported_color_modes: set[ColorMode]
+    _attr_supported_color_modes: set[ColorMode] | None = None
     _fixed_color_mode: ColorMode | None = None
     _attr_effect_list: list[str] | None = None
     _attr_effect: str | None = None
     _attr_supported_features: LightEntityFeature = LightEntityFeature(0)
     _last_color_state: (
         tuple[
-            ColorMode | str | None,
+            ColorMode,
             int | None,
-            tuple[int, int, int] | tuple[int | None] | None,
+            tuple[int, int, int] | int | None,
         ]
         | None
     ) = None
@@ -101,10 +101,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             if GoveeLightFeatures.BRIGHTNESS & capabilities.features:
                 color_modes.add(ColorMode.BRIGHTNESS)
 
-            if (
-                GoveeLightFeatures.SCENES & capabilities.features
-                and capabilities.scenes
-            ):
+            if GoveeLightFeatures.SCENES & capabilities.features and capabilities.scenes:
                 self._attr_supported_features = LightEntityFeature.EFFECT
                 self._attr_effect_list = [_NONE_SCENE, *capabilities.scenes.keys()]
 
@@ -113,10 +110,11 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             self._attr_supported_features = LightEntityFeature.EFFECT
             self._attr_effect_list = [_NONE_SCENE, *self._local_effects]
 
-        self._attr_supported_color_modes = filter_supported_color_modes(color_modes)
-        if len(self._attr_supported_color_modes) == 1:
+        supported_color_modes = filter_supported_color_modes(color_modes)
+        self._attr_supported_color_modes = supported_color_modes
+        if len(supported_color_modes) == 1:
             # If the light supports only a single color mode, set it now
-            self._fixed_color_mode = next(iter(self._attr_supported_color_modes))
+            self._fixed_color_mode = next(iter(supported_color_modes))
 
         self._attr_device_info = DeviceInfo(
             identifiers={
@@ -177,19 +175,13 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
 
         # The light supports both color temperature and RGB, determine which
         # mode the light is in
-        if (
-            self._device.temperature_color is not None
-            and self._device.temperature_color > 0
-        ):
+        if self._device.temperature_color is not None and self._device.temperature_color > 0:
             return ColorMode.COLOR_TEMP
         return ColorMode.RGB
 
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the device on."""
-        if ATTR_BRIGHTNESS in kwargs:
-            brightness: int = int((float(kwargs[ATTR_BRIGHTNESS]) / 255.0) * 100.0)
-            await self.coordinator.set_brightness(self._device, brightness)
 
         requested = kwargs.get(ATTR_EFFECT)
         effect = match_effect(requested, self._attr_effect_list)
@@ -199,11 +191,12 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             self._attr_effect = effect
             self._save_last_color_state()
             if effect in self._local_effects:
-                if not self.is_on:
-                    await self.coordinator.turn_on(self._device)
-                await self.hass.async_add_executor_job(
-                    send_scene, self._device.ip, self._local_effects[effect]
-                )
+                scene = self._local_effects[effect]
+                transport = self._device.transport
+                if transport is not None and not transport.is_closing():
+                    send_scene(self._device.ip, scene, transport)
+                else:
+                    await self.hass.async_add_executor_job(send_scene, self._device.ip, scene)
             else:
                 _LOGGER.debug("Sending built-in scene %s to %s", effect, self._device.ip)
                 await self.coordinator.set_scene(self._device, effect)
@@ -222,6 +215,10 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
         elif effect == _NONE_SCENE:
             self._attr_effect = None
             await self._restore_last_color_state()
+
+        if ATTR_BRIGHTNESS in kwargs:
+            brightness: int = int((float(kwargs[ATTR_BRIGHTNESS]) / 255.0) * 100.0)
+            await self.coordinator.set_brightness(self._device, brightness)
 
         if not self.is_on or not kwargs:
             await self.coordinator.turn_on(self._device)
@@ -253,22 +250,18 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
 
     def _save_last_color_state(self) -> None:
         color_mode = self.color_mode
-        self._last_color_state = (
-            color_mode,
-            self.brightness,
-            (self.color_temp_kelvin,)
-            if color_mode == ColorMode.COLOR_TEMP
-            else self.rgb_color,
+        color: tuple[int, int, int] | int | None = (
+            self.color_temp_kelvin if color_mode == ColorMode.COLOR_TEMP else self.rgb_color
         )
+        self._last_color_state = (color_mode, self.brightness, color)
 
     async def _restore_last_color_state(self) -> None:
         if self._last_color_state:
             color_mode, brightness, color = self._last_color_state
-            if color:
-                if color_mode == ColorMode.RGB:
-                    await self.coordinator.set_rgb_color(self._device, *color)
-                elif color_mode == ColorMode.COLOR_TEMP:
-                    await self.coordinator.set_temperature(self._device, *color)
+            if color_mode == ColorMode.RGB and isinstance(color, tuple):
+                await self.coordinator.set_rgb_color(self._device, *color)
+            elif color_mode == ColorMode.COLOR_TEMP and isinstance(color, int):
+                await self.coordinator.set_temperature(self._device, color)
             if brightness:
                 await self.coordinator.set_brightness(
                     self._device, int((float(brightness) / 255.0) * 100.0)

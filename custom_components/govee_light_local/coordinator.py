@@ -64,9 +64,7 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
             await controller.start()
             controller.send_update_message()
 
-    async def set_discovery_callback(
-        self, callback: Callable[[GoveeDevice, bool], bool]
-    ) -> None:
+    async def set_discovery_callback(self, callback: Callable[[GoveeDevice, bool], bool]) -> None:
         """Set discovery callback for automatic Govee light discovery."""
 
         for controller in self._controllers:
@@ -89,9 +87,7 @@ class GoveeLocalApiCoordinator(DataUpdateCoordinator[list[GoveeDevice]]):
         """Set light brightness."""
         await device.set_brightness(brightness)
 
-    async def set_rgb_color(
-        self, device: GoveeDevice, red: int, green: int, blue: int
-    ) -> None:
+    async def set_rgb_color(self, device: GoveeDevice, red: int, green: int, blue: int) -> None:
         """Set light RGB color."""
         await device.set_rgb_color(red, green, blue)
 

@@ -65,6 +65,4 @@ async def _async_has_devices(hass: HomeAssistant) -> bool:
     return any(results)
 
 
-config_entry_flow.register_discovery_flow(
-    DOMAIN, "Govee light local", _async_has_devices
-)
+config_entry_flow.register_discovery_flow(DOMAIN, "Govee light local", _async_has_devices)
