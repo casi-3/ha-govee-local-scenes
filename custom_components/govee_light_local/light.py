@@ -182,6 +182,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the device on."""
+
         requested = kwargs.get(ATTR_EFFECT)
         effect = match_effect(requested, self._attr_effect_list)
         if requested and effect is None:
