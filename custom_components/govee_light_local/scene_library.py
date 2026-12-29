@@ -83,7 +83,7 @@ def scene_packets(code: int, param: str | None, scene_type: int) -> list[bytes]:
     return lines
 
 
-def send_scene(ip: str, scene: dict[str, Any]) -> None:
+def send_scene(ip: str, scene: dict[str, Any], transport: Any = None) -> None:
     lines = scene_packets(scene["code"], scene.get("param"), scene.get("type", 0))
     _LOGGER.debug(
         "Sending scene %s (code %s, type %s) to %s: %s",
@@ -93,7 +93,7 @@ def send_scene(ip: str, scene: dict[str, Any]) -> None:
         ip,
         " | ".join(line.hex(" ") for line in lines),
     )
-    send_lines(ip, lines)
+    send_lines(ip, lines, transport)
 
 
 def send_segments(ip: str, lines: list[bytes]) -> None:
@@ -101,15 +101,19 @@ def send_segments(ip: str, lines: list[bytes]) -> None:
     send_lines(ip, lines)
 
 
-def send_lines(ip: str, lines: list[bytes]) -> None:
+def send_lines(ip: str, lines: list[bytes], transport: Any = None) -> None:
     message = {
         "msg": {
             "cmd": "ptReal",
             "data": {"command": [base64.b64encode(line).decode() for line in lines]},
         }
     }
+    payload = json.dumps(message).encode()
+    if transport is not None and not transport.is_closing():
+        transport.sendto(payload, (ip, LAN_PORT))
+        return
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.sendto(json.dumps(message).encode(), (ip, LAN_PORT))
+        sock.sendto(payload, (ip, LAN_PORT))
 
 
 def _scene_param(sku: str, effect: dict[str, Any]) -> str | None:

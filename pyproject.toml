@@ -1,6 +1,14 @@
+[project]
+name = "ha-govee-local-scenes"
+version = "0.0.0"
+requires-python = ">=3.14.2"
+
+[tool.uv]
+package = false
+
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
@@ -9,3 +17,18 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 force-sort-within-sections = true
 known-first-party = ["homeassistant"]
 known-third-party = ["govee_local_api", "voluptuous"]
+
+[tool.ty.rules]
+import-not-found = "ignore"
+incompatible-property-override = "ignore"
+
+[dependency-groups]
+test = [
+    "homeassistant==2026.10.4",
+    "govee-local-api==3.3.1",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
