@@ -23,7 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DEVICE_TIMEOUT, DOMAIN, MANUFACTURER
 from .coordinator import GoveeLocalApiCoordinator, GoveeLocalConfigEntry
-from .scene_library import SceneLibrary, send_scene
+from .scene_library import SceneLibrary, match_effect, send_scene
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -198,13 +198,15 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the device on."""
-        effect = kwargs.get(ATTR_EFFECT)
-        if (
-            effect
-            and effect != _NONE_SCENE
-            and self._attr_effect_list
-            and effect in self._attr_effect_list
-        ):
+        if ATTR_BRIGHTNESS in kwargs:
+            brightness: int = int((float(kwargs[ATTR_BRIGHTNESS]) / 255.0) * 100.0)
+            await self.coordinator.set_brightness(self._device, brightness)
+
+        requested = kwargs.get(ATTR_EFFECT)
+        effect = match_effect(requested, self._attr_effect_list)
+        if requested and effect is None:
+            _LOGGER.warning("Unknown effect %r for %s", requested, self.entity_id)
+        if effect and effect != _NONE_SCENE:
             self._attr_effect = effect
             self._save_last_color_state()
             if effect in self._local_effects:
@@ -229,7 +231,7 @@ class GoveeLight(CoordinatorEntity[GoveeLocalApiCoordinator], LightEntity):
             self._last_color_state = None
             temperature: float = kwargs[ATTR_COLOR_TEMP_KELVIN]
             await self.coordinator.set_temperature(self._device, int(temperature))
-        elif effect == _NONE_SCENE and self._attr_effect_list:
+        elif effect == _NONE_SCENE:
             self._attr_effect = None
             await self._restore_last_color_state()
 
